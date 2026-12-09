@@ -1,0 +1,2848 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+<meta charset="utf-8">
+<title>ライブ席替え（本番）</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ff6b3d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ライブ席替え">
+
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: "Hiragino Sans", "Noto Sans JP", "Meiryo", sans-serif;
+    background: #f3f6fb; color: #222;
+    display: flex; flex-direction: column;
+  }
+  header {
+    display: flex; align-items: center; gap: 1.2vw;
+    padding: 1vh 2vw 0;
+  }
+  .sample-tag { font-size: 2vh; font-weight: bold; background: #fff3c4; color: #8a5a00; border: 2px solid #f0b400;
+    border-radius: 99px; padding: 0.3vh 1vw; margin-left: 1vw; vertical-align: middle; }
+  h1 { font-size: 4vh; margin: 0; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header button, header select { flex-shrink: 0; }
+  #time { font-size: 1.8vh; color: #777; }
+  #room, #cls {
+    font-size: 2.2vh; padding: 0.6vh 1vw; border-radius: 10px;
+    border: 2px solid #c9d3e3; background: #fff; font-family: inherit;
+  }
+  .tab {
+    font-size: 2.4vh; padding: 0.8vh 2vw; background: #e3e8f0; color: #333;
+  }
+  .tab.on { background: #2f6fd6; color: #fff; }
+  /* ヘッダーのボタンを、役割ごとにまとめる（上に小さい見出し） */
+  .hgrp { display: flex; flex-direction: column; align-items: center; gap: 0.3vh; flex-shrink: 0; }
+  .hcap { font-size: 1.45vh; color: #8a94a6; font-weight: bold; letter-spacing: 0.1em; }
+  .hrow { display: flex; align-items: center; gap: 0.5vw; background: #e9eef6; border-radius: 14px; padding: 0.5vh 0.6vw; }
+  .hrow.seg { gap: 0.3vw; }
+  .hrow .small { background: #fff; }
+  .hrow .tab { background: #fff; }
+  .hrow .tab.on { background: #2f6fd6; color: #fff; }
+  .segArrow { color: #a9b4c6; font-size: 1.6vh; }
+  #timeBox { align-self: flex-end; padding-bottom: 0.6vh; display: flex; flex-direction: column; align-items: flex-end; gap: 0.2vh; flex-shrink: 0; }
+  main {
+    flex: 1; min-height: 0;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 1vh 2vw; gap: 1vh;
+  }
+  /* 黒板（まん中）と教卓（左・まん中・右） */
+  .front.top, .front.bottom { position: relative; width: 100%; height: 10vh; flex: none; }
+  .front .board { display: none !important; }   /* 黒板の絵は出さない */
+  .front .board { position: absolute; left: 50%; transform: translateX(-50%); width: 46vw; height: 4.2vh;
+    background: #2f6b4f; border: 0.6vh solid #a0703c; border-radius: 0.6vh; box-shadow: inset 0 0 1.5vh rgba(0,0,0,.35); }
+  .front .board::after { content: ''; position: absolute; left: 8%; right: 8%; bottom: -1.2vh; height: 0.7vh; background: #a0703c; border-radius: 0.3vh; }
+  .front .board i { position: absolute; bottom: -1.1vh; width: 2vw; height: 0.45vh; background: #fff; border-radius: 0.2vh; z-index: 1; }
+  .front .board i + i { background: #ffd84d; left: auto; }
+  .front .board i:first-child { left: 30%; } .front .board i + i { left: 34%; }
+  .front.top .board { top: 0; }
+  .front.bottom .board { bottom: 1.1vh; }
+  .front .tdesk { position: absolute; width: 15vw; height: 5.4vh; }
+  .front .tdesk svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0.4vh 0.4vh rgba(0,0,0,.25)); }
+  .front.top .tdesk { bottom: 0; }
+  .front.bottom .tdesk { top: 0; }
+  .front .tdesk.p-left { left: 2vw; } .front .tdesk.p-right { right: 2vw; }
+  .front .tdesk.p-center { left: 50%; transform: translateX(-50%); }
+  #grid { flex: 1; min-height: 0; width: 100%; max-width: 1700px; display: grid; gap: 1vh 1vw; }
+  .seat {
+    background: #fff; border: 3px solid #7aa7e0; border-radius: 12px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    overflow: hidden; position: relative;
+  }
+  .seat.zone-front { background: #e3efff; }
+  .seat.zone-back  { background: #e5f6e5; }
+  .seat.zone-left  { background: #fff0d6; }
+  .seat.zone-right { background: #f3e6f8; }
+  .seat.zone-front.zone-left  { background: linear-gradient(135deg, #e3efff 50%, #fff0d6 50%); }
+  .seat.zone-front.zone-right { background: linear-gradient(135deg, #e3efff 50%, #f3e6f8 50%); }
+  .seat.zone-back.zone-left   { background: linear-gradient(135deg, #e5f6e5 50%, #fff0d6 50%); }
+  .seat.zone-back.zone-right  { background: linear-gradient(135deg, #e5f6e5 50%, #f3e6f8 50%); }
+  .seat.pinned { border-color: #f08a24; }
+  .seat .no { font-size: 1.7vh; color: #666; line-height: 1.2; }
+  .seat .name { font-weight: bold; white-space: nowrap; line-height: 1.2; }
+  .seat.empty { background: transparent; border: 3px dashed #ccc; }
+  .seat.aisle { background: transparent; border: none; }
+  .seat.spin .name { color: #999; }
+  .seat.pop { animation: pop .45s ease; border-color: #4caf50; }
+  body.picking .seat:not(.empty) { cursor: pointer; outline: 3px dashed #f08a24; outline-offset: 2px; }
+  @keyframes pop {
+    0% { transform: scale(.5) rotateY(90deg); }
+    70% { transform: scale(1.12); }
+    100% { transform: scale(1); }
+  }
+
+  /* 希望を聞くパネル */
+  #wishPanel { padding: 0 2vw 1vh; max-height: 34vh; display: flex; flex-direction: column; gap: 0.8vh; }
+  .legend { display: flex; align-items: center; gap: 1.5vw; font-size: 2.1vh; flex-wrap: wrap; }
+  .lg { padding: 0.3vh 1vw; border-radius: 8px; border: 2px solid transparent; }
+  .lg.front { background: #e3efff; border-color: #7aa7e0; }
+  .lg.back  { background: #e5f6e5; border-color: #6fbf73; }
+  .lg.left  { background: #fff0d6; border-color: #e0a640; }
+  .lg.right { background: #f3e6f8; border-color: #b07cc6; }
+  .lg.fix   { background: #fff1e0; border-color: #f08a24; }
+  button.lg.bulk { font: inherit; cursor: pointer; box-shadow: 0 0.4vh 0 rgba(0,0,0,.15); }
+  button.lg.bulk:hover { filter: brightness(0.96); }
+  button.lg.bulk.on { border-width: 3px; box-shadow: 0 0 0 0.5vh rgba(255,107,61,.55); font-weight: bold; }
+  button.lg.bulk.on::after { content: '　← 選び終わったら、もう一度押す'; color: #c4461f; font-size: 1.8vh; }
+  #chips.bulking .chip { cursor: copy; }
+  .over { color: #d32f2f; }
+  #chips { overflow-y: auto; display: flex; flex-wrap: wrap; gap: 0.8vh 0.6vw; align-content: flex-start; }
+  .chip {
+    font-size: 2.1vh; padding: 0.7vh 1.1vw; border-radius: 10px;
+    background: #fff; border: 2px solid #ccc; color: #222;
+  }
+  .chip.front { background: #e3efff; border-color: #7aa7e0; }
+  .chip.back  { background: #e5f6e5; border-color: #6fbf73; }
+  .chip.left  { background: #fff0d6; border-color: #e0a640; }
+  .chip.right { background: #f3e6f8; border-color: #b07cc6; }
+  .chip.fix   { background: #fff1e0; border-color: #f08a24; }
+  .small { font-size: 1.9vh; padding: 0.6vh 1.2vw; background: #e3e8f0; color: #333; }
+
+  #msg { font-size: 2.6vh; min-height: 3.4vh; text-align: center; font-weight: bold; color: #444; }
+  #shuffleBar { display: flex; justify-content: center; align-items: center; gap: 1.5vw; padding: 0.5vh 1vw 2vh; flex-wrap: nowrap; }
+  #shuffleBar button { white-space: nowrap; }
+  #printBtns { display: flex; flex-direction: column; gap: 0.6vh; }
+  .orderBox { font-size: 1.8vh; color: #555; text-align: center; line-height: 1.6; white-space: nowrap; }
+  #speed { width: 9vw; vertical-align: middle; accent-color: #ff6b3d; }
+  #speedVal { display: inline-block; min-width: 3.2em; text-align: left; }
+  .modeBtn { background: #e3e8f0; color: #333; font-size: 1.9vh; padding: 0.6vh 0.9vw; }
+  .modeBtn.on { background: #ff6b3d; color: #fff; }
+  #skipBtn { background: #e3e8f0; color: #333; font-size: 2.2vh; padding: 1.1vh 1.6vw; }
+  #fly, #fly2, #ev1, #ev2, .evx {
+    position: fixed; z-index: 70; background: #fffbe6; border: 0.6vh solid #ffb300; border-radius: 2.5vh;
+    box-shadow: 0 1vh 5vh rgba(0,0,0,.35); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; overflow: hidden;
+  }
+  #fly[hidden], #fly2[hidden], #ev1[hidden], #ev2[hidden] { display: none; }
+  #fly .fno, #fly2 .fno, #ev1 .fno, #ev2 .fno, .evx .fno { font-size: 3.5vh; color: #666; }
+  #ev1, #ev2 { border-color: #e53935; background: #fff0f0; }
+  #fly .fname, #fly2 .fname, #ev1 .fname, #ev2 .fname, .evx .fname { font-weight: 900; white-space: nowrap; line-height: 1.15; }
+  #fly.wobble, #fly2.wobble, #ev1.wobble, #ev2.wobble { animation: wobble .6s ease-in-out; }
+  .seat.alarm { border-color: #e53935; animation: alarm .3s infinite; z-index: 5; }
+  @keyframes alarm { 0%,100% { transform: translateX(0); box-shadow: 0 0 2vh rgba(229,57,53,.7); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+  @keyframes wobble { 0%,100% { transform: rotate(0); } 20% { transform: rotate(-8deg) scale(1.05); } 40% { transform: rotate(7deg); } 60% { transform: rotate(-5deg); } 80% { transform: rotate(3deg); } }
+  #fly.popin, #fly2.popin { animation: popin .45s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes popin { 0% { transform: scale(.3); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  .orderBtn { background: #e3e8f0; color: #333; font-size: 1.9vh; padding: 0.6vh 1vw; }
+  .printBtn { background: #2f6fd6; color: #fff; font-size: 1.9vh; padding: 0.8vh 1.2vw; }
+  /* ---------- 印刷用 ---------- */
+  #printArea { display: none; }
+  .ps-page { font-family: "BIZ UDMincho", "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif; color: #000; }
+  .ps-grid { display: grid; }
+  .ps-seat { border: 0.35mm solid #000; margin: 0 -0.35mm -0.35mm 0; display: flex; flex-direction: column; overflow: hidden; }
+  .ps-no { height: 30%; display: flex; align-items: center; justify-content: center; border-bottom: 0.2mm dotted #555; }
+  .ps-body { flex: 1; display: flex; min-height: 0; }
+  .ps-sex { width: 4.5mm; border-right: 0.2mm dotted #555; display: flex; align-items: center; justify-content: center; font-size: 3mm; }
+  .ps-names { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2mm; }
+  .ps-kana, .ps-name { white-space: nowrap; line-height: 1.1; }
+  .ps-foot { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: end; height: 30mm; padding: 4mm 0; }
+  .ps-title { display: inline-block; border: 0.35mm solid #000; padding: 3mm 8mm; font-size: 7mm; white-space: nowrap; }
+  @media print {
+    #bgLayer { display: none !important; }
+    html, body { height: auto !important; background: #fff !important; display: block !important; }
+    body > *:not(#printArea) { display: none !important; }
+    #printArea { display: block !important; padding: 10mm; }
+  }
+
+  button { border: none; border-radius: 999px; cursor: pointer; font-weight: bold; font-family: inherit; }
+  #start {
+    background: #ff6b3d; color: #fff; font-size: 3.6vh; padding: 1.3vh 3.5vw;
+    box-shadow: 0 6px 0 #c4461f;
+  }
+  #start:active { transform: translateY(4px); box-shadow: 0 2px 0 #c4461f; }
+  #start:disabled { background: #bbb; box-shadow: none; cursor: default; transform: none; }
+
+  /* 希望を選ぶ窓 */
+  /* どんでん返し発生！の警報 */
+  #ddAlert { position: fixed; inset: 0; z-index: 75; pointer-events: none; display: flex; align-items: center; justify-content: center;
+    animation: redflash .5s steps(1) infinite; }
+  #ddAlert[hidden] { display: none; }
+  @keyframes redflash { 0% { background: rgba(229,57,53,.42); } 50% { background: rgba(229,57,53,.12); } }
+  #ddAlert .tape { position: absolute; left: 0; right: 0; height: 9vh;
+    background: repeating-linear-gradient(-45deg, #ffd600 0 4vh, #212121 4vh 8vh); animation: tape .6s linear infinite; }
+  #ddAlert .tape.top { top: 18vh; } #ddAlert .tape.bottom { bottom: 18vh; animation-direction: reverse; }
+  @keyframes tape { from { background-position: 0 0; } to { background-position: 11.3vh 0; } }
+  #ddAlert .txt { position: relative; font-size: 11vh; font-weight: 900; color: #fff; white-space: nowrap;
+    text-shadow: 0 0 2vh #b71c1c, 0.66vh 0.00vh 0 #b71c1c, 0.61vh 0.25vh 0 #b71c1c, 0.47vh 0.47vh 0 #b71c1c, 0.25vh 0.61vh 0 #b71c1c, 0.00vh 0.66vh 0 #b71c1c, -0.25vh 0.61vh 0 #b71c1c, -0.47vh 0.47vh 0 #b71c1c, -0.61vh 0.25vh 0 #b71c1c, -0.66vh 0.00vh 0 #b71c1c, -0.61vh -0.25vh 0 #b71c1c, -0.47vh -0.47vh 0 #b71c1c, -0.25vh -0.61vh 0 #b71c1c, -0.00vh -0.66vh 0 #b71c1c, 0.25vh -0.61vh 0 #b71c1c, 0.47vh -0.47vh 0 #b71c1c, 0.61vh -0.25vh 0 #b71c1c;
+    animation: alertzoom .9s cubic-bezier(.2,1.6,.4,1), alertshake .12s .9s infinite; }
+  @keyframes alertzoom { from { transform: scale(3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes alertshake { 0%,100% { transform: translate(0,0); } 25% { transform: translate(-6px,3px); } 75% { transform: translate(6px,-3px); } }
+  body.quake main { animation: quake .45s; }
+  @keyframes quake { 0%,100% { transform: translate(0,0); } 20% { transform: translate(-14px,6px); } 40% { transform: translate(12px,-8px); } 60% { transform: translate(-10px,4px); } 80% { transform: translate(8px,-4px); } }
+  /* 結果の大きな文字・白いフラッシュ */
+  #ddBig { position: fixed; left: 50%; top: 42%; transform: translate(-50%,-50%); z-index: 76; pointer-events: none;
+    font-size: 12vh; font-weight: 900; white-space: nowrap; animation: bannerIn .6s cubic-bezier(.2,1.6,.4,1); }
+  #ddBig[hidden] { display: none; }
+  #ddBig.real { color: #ffeb3b; text-shadow: 0 0 3vh #ff6d00, 0.77vh 0.00vh 0 #d84315, 0.71vh 0.29vh 0 #d84315, 0.54vh 0.54vh 0 #d84315, 0.29vh 0.71vh 0 #d84315, 0.00vh 0.77vh 0 #d84315, -0.29vh 0.71vh 0 #d84315, -0.54vh 0.54vh 0 #d84315, -0.71vh 0.29vh 0 #d84315, -0.77vh 0.00vh 0 #d84315, -0.71vh -0.29vh 0 #d84315, -0.54vh -0.54vh 0 #d84315, -0.29vh -0.71vh 0 #d84315, -0.00vh -0.77vh 0 #d84315, 0.29vh -0.71vh 0 #d84315, 0.54vh -0.54vh 0 #d84315, 0.71vh -0.29vh 0 #d84315; }
+  #ddBig.wait { color: #fff; font-size: 12vh; text-shadow: 0 0 3vh #ff1744, 0.77vh 0.00vh 0 #b71c1c, 0.71vh 0.29vh 0 #b71c1c, 0.54vh 0.54vh 0 #b71c1c, 0.29vh 0.71vh 0 #b71c1c, 0.00vh 0.77vh 0 #b71c1c, -0.29vh 0.71vh 0 #b71c1c, -0.54vh 0.54vh 0 #b71c1c, -0.71vh 0.29vh 0 #b71c1c, -0.77vh 0.00vh 0 #b71c1c, -0.71vh -0.29vh 0 #b71c1c, -0.54vh -0.54vh 0 #b71c1c, -0.29vh -0.71vh 0 #b71c1c, -0.00vh -0.77vh 0 #b71c1c, 0.29vh -0.71vh 0 #b71c1c, 0.54vh -0.54vh 0 #b71c1c, 0.71vh -0.29vh 0 #b71c1c; }
+  #ddBig.fake { color: #fff; text-shadow: 0.66vh 0.00vh 0 #1565c0, 0.61vh 0.25vh 0 #1565c0, 0.47vh 0.47vh 0 #1565c0, 0.25vh 0.61vh 0 #1565c0, 0.00vh 0.66vh 0 #1565c0, -0.25vh 0.61vh 0 #1565c0, -0.47vh 0.47vh 0 #1565c0, -0.61vh 0.25vh 0 #1565c0, -0.66vh 0.00vh 0 #1565c0, -0.61vh -0.25vh 0 #1565c0, -0.47vh -0.47vh 0 #1565c0, -0.25vh -0.61vh 0 #1565c0, -0.00vh -0.66vh 0 #1565c0, 0.25vh -0.61vh 0 #1565c0, 0.47vh -0.47vh 0 #1565c0, 0.61vh -0.25vh 0 #1565c0; font-size: 9vh; }
+  /* 大どんでん返し */
+  .evx { border-color: #ffb300; background: #fffbe6; box-shadow: 0 0 4vh 1.2vh rgba(255,193,7,.9); }
+  .seat.roulette { z-index: 6; border-color: #fff; background: #fff6c2; box-shadow: 0 0 3vh 1vh #ffd740; transform: scale(1.06); }
+  .seat.rainbow { z-index: 5; border-color: #ffb300; animation: rainbow 1.2s linear infinite; }
+  @keyframes rainbow { 0% { box-shadow: 0 0 2.5vh .6vh #ff5252; } 25% { box-shadow: 0 0 2.5vh .6vh #ffd740; }
+    50% { box-shadow: 0 0 2.5vh .6vh #69f0ae; } 75% { box-shadow: 0 0 2.5vh .6vh #448aff; } 100% { box-shadow: 0 0 2.5vh .6vh #ff5252; } }
+  .seat.moved { z-index: 5; border-color: #ffb300; background: #fffbe6; animation: moved 1s ease-in-out infinite; }
+  @keyframes moved { 0%,100% { box-shadow: 0 0 1.5vh .3vh rgba(255,179,0,.8); transform: scale(1); }
+    50% { box-shadow: 0 0 3vh .8vh rgba(255,179,0,.9); transform: scale(1.06); } }
+  body.freeze *, body.freeze *::before, body.freeze *::after { animation-play-state: paused !important; }
+  #glitch { position: fixed; inset: 0; z-index: 77; pointer-events: none; }
+  #glitch[hidden] { display: none; }
+  #glitch i { position: absolute; left: 0; right: 0; background: linear-gradient(90deg, rgba(255,0,80,.7), rgba(255,255,255,.9), rgba(0,220,255,.7)); }
+  #blackout { position: fixed; inset: 0; z-index: 78; background: #000; pointer-events: none; overflow: hidden; }
+  #blackout[hidden] { display: none; }
+  #blackout .crt, #blackout .dots, #blackout .orb { position: absolute; opacity: 0; }
+  #blackout .crt { inset: 0; background: #fff; }
+  #blackout.off { animation: bofade .35s ease-in both; }
+  @keyframes bofade { from { background: rgba(0,0,0,0); } to { background: #000; } }
+  /* テレビの電源が切れるように、白い横線になって消える（光るのは1回だけ） */
+  #blackout.off .crt { animation: crtoff .45s ease-in both; }
+  @keyframes crtoff { 0% { opacity: 0; transform: scale(1,1); } 15% { opacity: .55; transform: scale(1,1); }
+    60% { opacity: .9; transform: scale(1,.006); } 85% { opacity: .9; transform: scale(.03,.006); } 100% { opacity: 0; transform: scale(0,0); } }
+  #blackout.off .dots { left: 0; right: 0; top: 46%; text-align: center; font-size: 6vh; color: #555; letter-spacing: 2vw;
+    animation: dots 1.4s ease-in-out .6s infinite alternate; }
+  @keyframes dots { from { opacity: 0; } to { opacity: .8; } }
+  #blackout .orb { left: 50%; top: 50%; width: 30vh; height: 30vh; margin: -15vh 0 0 -15vh; border-radius: 50%;
+    background: radial-gradient(circle, #fff 0%, #ffe066 30%, rgba(255,170,0,.6) 55%, rgba(255,170,0,0) 72%); }
+  #blackout.charge .orb { animation: charge 1.4s ease-in both; }
+  @keyframes charge { from { opacity: 0; transform: scale(.05); } to { opacity: 1; transform: scale(1.3); } }
+  #blackout.burst { animation: boout .9s ease-out both; }
+  @keyframes boout { from { background: #000; } to { background: rgba(0,0,0,0); } }
+  #blackout.burst .orb { animation: burst .9s ease-out both; }
+  @keyframes burst { from { opacity: 1; transform: scale(1.3); } to { opacity: 0; transform: scale(9); } }
+  #boSkip { position: absolute; right: 2vw; bottom: 2vh; pointer-events: auto; background: rgba(255,255,255,.12);
+    color: rgba(255,255,255,.55); font-size: 2vh; padding: 0.8vh 1.2vw; }
+  #blackout.burst #boSkip { display: none; }
+  #ddBig.premium { font-size: 13vh; color: #fff; z-index: 79;
+    background: linear-gradient(90deg, #ff5252, #ffd740, #69f0ae, #40c4ff, #b388ff, #ff5252); background-size: 200% 100%;
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 0 .4vh #fff) drop-shadow(0 0 2vh rgba(255,200,0,.9));
+    animation: bannerIn .6s cubic-bezier(.2,1.6,.4,1), rbtext 1.5s linear infinite; }
+  @keyframes rbtext { to { background-position: 200% 0; } }
+  #flash { position: fixed; inset: 0; z-index: 77; background: #fff; pointer-events: none; opacity: 0; }
+  #flash.go { animation: flash .5s ease-out; }
+  @keyframes flash { from { opacity: .95; } to { opacity: 0; } }
+  /* 浮き上がったカードのまわりの赤い光 */
+  #ev1.glowing, #ev2.glowing { box-shadow: 0 0 5vh 1.5vh rgba(229,57,53,.85); }
+
+  #ddPop { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; z-index: 80; }
+  #ddPop[hidden] { display: none; }
+  #ordPop { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; z-index: 80; }
+  #ordPop[hidden] { display: none; }
+  .ord-hint { font-size: 2.2vh; color: #666; margin: -1vh 0 2.5vh; }
+  .ordGo { background: #e3efff; color: #1a4fa0; font-weight: bold; }
+  .ordGo small { font-size: 1.8vh; font-weight: normal; }
+  #ordBack { background: #e3e8f0; color: #333; font-size: 1.9vh; padding: 0.8vh 1.2vw; }
+  .dd-title { font-size: 4.2vh; font-weight: 900; margin-bottom: 1.5vh; }
+  .dd-sec { font-size: 2.8vh; font-weight: bold; text-align: left; margin: 1.8vh 0 1vh; }
+  .dd-btns { display: grid; grid-template-columns: repeat(7, auto); gap: 1vh 0.8vw; }
+  .dd-btns button { font-size: 3vh; padding: 1.3vh 1.6vw; border-radius: 14px; background: #fde3e3; color: #b3261e; }
+  .dd-btns button.on { background: #e53935; color: #fff; }
+  .bigrange.gold { background: #ffe8a8; }
+  .bigrange.gold::-webkit-slider-thumb { background: #ffb300; }
+  .bigrange.gold::-moz-range-thumb { background: #ffb300; }
+  .dd-btns .dd-rand { background: #fff3d6; color: #8a5a00; }
+  .dd-btns .dd-rand.on { background: #ffb300; color: #fff; }
+  /* 電子黒板でも指で動かしやすい、太いスライドバー */
+  .fk-row { display: flex; align-items: center; gap: 1.2vw; font-size: 2.8vh; margin: 1.2vh 0; white-space: nowrap; }
+  .fk-back { color: #8a5a00; font-weight: bold; } .fk-far { color: #2f6fd6; font-weight: bold; }
+  .fk-head { display: flex; align-items: center; gap: 1vw; }
+  .fk-rand { margin-left: auto; font-size: 2.8vh; padding: 1vh 1.4vw; border-radius: 14px; background: #fff3d6; color: #8a5a00; }
+  .fk-rand.on { background: #ffb300; color: #fff; }
+  #fkBody { position: relative; }
+  #fkBody.auto .fk-row, #fkBody.auto .fk-kindval { opacity: .12; }
+  /* 文字は飾りだけ。スライドバーにさわると、おまかせが外れる */
+  #fkBody.auto::after { content: '🎲 ？？？ 始まってからのお楽しみ'; position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%, -50%); white-space: nowrap; pointer-events: none;
+    background: #fff3d6; border: 3px solid #ffb300; border-radius: 99px; padding: 1vh 2.5vw;
+    font-size: 3.4vh; font-weight: 900; color: #8a5a00; }
+  .fk-kindval { font-size: 2.3vh; color: #444; margin-bottom: 0.5vh; }
+  #fkRateVal { min-width: 13em; text-align: left; font-size: 2.6vh; }
+  .bigrange { -webkit-appearance: none; appearance: none; width: 26vw; height: 2.2vh; border-radius: 99px;
+    background: #f3c1b2; outline: none; }
+  .bigrange.blue { background: #c7dbf7; }
+  .bigrange::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 5vh; height: 5vh; border-radius: 50%;
+    background: #ff6b3d; border: 0.5vh solid #fff; box-shadow: 0 0.3vh 1vh rgba(0,0,0,.3); cursor: pointer; }
+  .bigrange.blue::-webkit-slider-thumb { background: #2f6fd6; }
+  .bigrange::-moz-range-thumb { width: 5vh; height: 5vh; border-radius: 50%; background: #ff6b3d; border: 0.5vh solid #fff; cursor: pointer; }
+  .bigrange.blue::-moz-range-thumb { background: #2f6fd6; }
+  .dd-foot { margin-top: 2.5vh; }
+  .dd-ok { font-size: 3.4vh; padding: 1.4vh 5vw; background: #ff6b3d; color: #fff; box-shadow: 0 5px 0 #c4461f; }
+  .dd-cur { font-size: 2vh; color: #777; font-weight: normal; }
+  .dd-cancel { margin-top: 2.5vh; background: transparent; color: #666; font-size: 2.4vh; }
+  #overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.35);
+    display: flex; align-items: center; justify-content: center;
+  }
+  #overlay[hidden] { display: none; }
+  .pop-box { background: #fff; border-radius: 18px; padding: 3vh 3vw; text-align: center; }
+  #popTitle { font-size: 3.4vh; font-weight: bold; margin-bottom: 2.5vh; }
+  .pop-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5vh 1.5vw; }
+  .pop-btns button { font-size: 2.8vh; padding: 1.6vh 3vw; border-radius: 14px; }
+  .b-front { background: #cfe2ff; } .b-back { background: #d4f0d4; }
+  .b-left { background: #ffe6b8; } .b-right { background: #ecd5f5; }
+  .b-fix { background: #ffe0bd; } .b-none { background: #eee; }
+  /* ---------- ドキドキ演出 ---------- */
+  #count {
+    position: fixed; inset: 0; z-index: 50; pointer-events: none;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(10, 20, 40, .6);
+    color: #fff; font-size: 32vh; font-weight: 900;
+    text-shadow: 0 0 5vh rgba(255, 200, 0, .9);
+  }
+  #count[hidden] { display: none; }
+  #count span { display: inline-block; animation: zoom .9s ease-out forwards; }
+  @keyframes zoom {
+    0% { transform: scale(2.6); opacity: 0; }
+    30% { transform: scale(1); opacity: 1; }
+    100% { transform: scale(.75); opacity: 0; }
+  }
+  .seat.spin { animation: shake .25s infinite; }
+  @keyframes shake {
+    0%, 100% { transform: translate(0, 0) rotate(0); }
+    25% { transform: translate(-2px, 1px) rotate(-1.2deg); }
+    75% { transform: translate(2px, -1px) rotate(1.2deg); }
+  }
+  #grid.focus .seat:not(.suspense):not(.aisle):not(.alarm):not(.rainbow):not(.moved):not(.roulette) { opacity: .3; transition: opacity .4s; }
+  .seat.suspense {
+    z-index: 5; border-color: #ffb300; background: #fffbe6;
+    animation: glow .5s ease-in-out infinite alternate;
+  }
+  @keyframes glow {
+    from { box-shadow: 0 0 0 rgba(255, 179, 0, 0); transform: scale(1); }
+    to   { box-shadow: 0 0 4vh 1.2vh rgba(255, 179, 0, .95); transform: scale(1.12); }
+  }
+  #msg.big { font-size: 4.5vh; color: #d84315; }
+  #banner {
+    position: fixed; left: 50%; top: 45%; z-index: 60;
+    transform: translate(-50%, -50%);
+    font-size: 10vh; font-weight: 900; color: #ff6b3d;
+    background: rgba(255, 255, 255, .94); padding: 2.5vh 6vw; border-radius: 3vh;
+    box-shadow: 0 1vh 5vh rgba(0, 0, 0, .3);
+    animation: bannerIn .7s cubic-bezier(.2, 1.6, .4, 1);
+    cursor: pointer; white-space: nowrap;
+  }
+  #banner[hidden] { display: none; }
+  #banner .bsub { font-size: 3.2vh; font-weight: bold; color: #6b7587; text-align: center; margin-top: 0.6vh; letter-spacing: 0.05em; }
+  @keyframes bannerIn {
+    0% { transform: translate(-50%, -50%) scale(.2); opacity: 0; }
+    100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  }
+  #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 55; }
+  #confetti[hidden] { display: none; }
+  .b-cancel { grid-column: 1 / 3; background: transparent; color: #666; font-size: 2.2vh !important; }
+  [data-step] { cursor: pointer; user-select: none; }
+  button.stepIco { background: none; border: none; padding: 0 0.2em; font-size: 1.25em; line-height: 1; border-radius: 8px; box-shadow: none; }
+  button.stepIco:hover, span[data-step]:hover { background: rgba(0,0,0,.07); border-radius: 8px; }
+  button.stepIco:active, span[data-step]:active { transform: scale(0.9); }
+  /* ②③で、スタートから決定までにかかった時間（右上に小さく） */
+  #elapsed { font-size: 1.7vh; color: #6b7587; font-weight: bold; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #elapsed[hidden] { display: none; }
+  /* 背景の絵（BoardBg.html があるときだけ）。席の名前が読みやすいよう、白っぽくうすめて、少しぼかして敷く */
+  #bgLayer { position: fixed; inset: -12px; z-index: -1; background: var(--bg) center / cover no-repeat; filter: blur(3px) saturate(1.05); opacity: 0; transition: opacity .6s; }
+  #bgLayer.on { opacity: 1; }
+  #bgLayer::after { content: ''; position: absolute; inset: 0; background: rgba(243,246,251,.66); }
+  body.hasbg { background: transparent; }
+  .big2Row { display: block; font-size: 2vh; margin: 0.6vh 0 0.4vh; cursor: pointer; }
+  .big2Row input { width: 2.2vh; height: 2.2vh; vertical-align: -0.3vh; accent-color: #ffb300; }
+  #ddBig .ddSub { font-size: 3.6vh; font-weight: bold; text-align: center; margin-top: 1.2vh; letter-spacing: 0.06em;
+    -webkit-text-fill-color: #fff; color: #fff; background: none; filter: none;
+    text-shadow: 0 0 1vh rgba(0,0,0,.6), 0 0 2.4vh rgba(255,170,0,.8); }
+  #ddBig.count { font-size: 16vh; color: #ffd740; z-index: 79; font-variant-numeric: tabular-nums;
+    text-shadow: 0.80vh 0.00vh 0 #b34700, 0.74vh 0.31vh 0 #b34700, 0.57vh 0.57vh 0 #b34700, 0.31vh 0.74vh 0 #b34700, 0.00vh 0.80vh 0 #b34700, -0.31vh 0.74vh 0 #b34700, -0.57vh 0.57vh 0 #b34700, -0.74vh 0.31vh 0 #b34700, -0.80vh 0.00vh 0 #b34700, -0.74vh -0.31vh 0 #b34700, -0.57vh -0.57vh 0 #b34700, -0.31vh -0.74vh 0 #b34700, -0.00vh -0.80vh 0 #b34700, 0.31vh -0.74vh 0 #b34700, 0.57vh -0.57vh 0 #b34700, 0.74vh -0.31vh 0 #b34700, 0 0 3vh #ff6d00; }
+  /* 大どんでん返しの人数ルーレット（丸） */
+  #wheel { position: fixed; left: 50%; top: 46%; width: 62vh; height: 62vh; transform: translate(-50%, -50%); z-index: 78;
+    pointer-events: none; filter: drop-shadow(0 1.5vh 3vh rgba(0,0,0,.35)); animation: bannerIn .5s cubic-bezier(.2,1.6,.4,1); }
+  #wheel[hidden] { display: none; }
+  #wheel svg { width: 100%; height: 100%; display: block; }
+  #wheel .wptr { position: absolute; left: 50%; top: -2.4vh; transform: translateX(-50%); width: 0; height: 0; z-index: 2;
+    border-left: 2.6vh solid transparent; border-right: 2.6vh solid transparent; border-top: 5vh solid #e53935;
+    filter: drop-shadow(0 .4vh .4vh rgba(0,0,0,.4)); }
+  #ddPop.mode2 .only3 { display: none; }
+  #ddPop:not(.mode2) .only2 { display: none; }
+  /* 演出の設定：画面の左にいつも出しておく横の欄（もとはポップアップ） */
+  #ddPop { position: fixed; inset: auto; left: 1vw; top: 13vh; width: 21vw; max-height: 74vh; background: none;
+    display: block; z-index: 30; }
+  #ddPop[hidden] { display: none; }
+  #ddPop .pop-box { max-height: 74vh; box-sizing: border-box; overflow-y: auto; text-align: left; padding: 1.8vh 1.2vw;
+    background: rgba(255,255,255,.92); border: 2px solid #e3e8f0; box-shadow: 0 1vh 3vh rgba(0,0,0,.1); }
+  #ddPop .dd-title { font-size: 2.6vh; margin-bottom: 0.6vh; }
+  #ddPop .dd-sec { font-size: 2vh; margin: 1.3vh 0 0.6vh; }
+  #ddPop .dd-note { font-size: 1.6vh; font-weight: normal; color: #777; }
+  #ddPop .dd-btns { grid-template-columns: repeat(4, 1fr); gap: 0.6vh 0.4vw; }
+  #ddPop .dd-btns button { font-size: 2vh; padding: 0.9vh 0.4vw; border-radius: 10px; }
+  #ddPop .dd-btns .dd-rand { grid-column: span 2; font-size: 1.6vh; white-space: nowrap; padding-left: 0; padding-right: 0; overflow: hidden; }
+  #ddPop #ddCur { display: none; }
+  #ddPop .fk-row { font-size: 1.8vh; gap: 0.2vh 0.6vw; margin: 0.4vh 0; flex-wrap: wrap; white-space: normal; }
+  #ddPop .fk-row input[type=range], #ddPop .bigrange { flex: 1 1 100%; width: 100%; min-width: 0; order: 2; margin: 0.4vh 0; }
+  #ddPop .fk-row b { order: 3; }
+  #ddPop .fk-row .fk-far { order: 3; margin-left: auto; }
+  #ddPop .fk-head { flex-wrap: nowrap; justify-content: space-between; }
+  #ddPop .fk-head .fk-rand { margin-left: 0; white-space: nowrap; font-size: 1.6vh; padding: 0.5vh 0.6vw; }
+  #ddPop .fk-row b { font-size: 1.8vh; }
+  #ddPop .fk-rand { font-size: 1.8vh; padding: 0.6vh 0.8vw; }
+  #ddPop .fk-kindval { font-size: 1.6vh; }
+  #ddPop .big2Row { font-size: 1.9vh; margin-top: 1vh; }
+  #ddPop .dd-foot { display: none; }   /* 決定ボタンはなし（変えたらすぐ反映、スタートを押すと欄は消える） */
+  #ddPop .dd-cur { font-size: 1.6vh; }
+  body.fxside main { padding-left: 23vw; }
+  /* クラスを切りかえている間、まん中に出す */
+  #switching { position: fixed; inset: 0; z-index: 90; background: rgba(243,246,251,.55); display: flex; align-items: center; justify-content: center; }
+  #switching[hidden] { display: none; }
+  #switching .sw-box { display: flex; align-items: center; gap: 1.6vw; font-size: 4vh; font-weight: bold; color: #2f6fd6;
+    background: #fff; border-radius: 2.4vh; padding: 3vh 4vw; box-shadow: 0 1.5vh 4vh rgba(0,0,0,.18); }
+  #switching .sw-sp { width: 5vh; height: 5vh; border-radius: 50%; border: .7vh solid #d6e2f7; border-top-color: #2f6fd6; animation: swspin .8s linear infinite; }
+  @keyframes swspin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+  <div id="bgLayer"></div>
+  <header>
+    <h1 id="title">席替え</h1>
+    <div class="hgrp" id="clsGrp" style="display:none"><span class="hcap">クラス</span>
+      <div class="hrow"><select id="cls" style="display:none"></select></div></div>
+    <select id="room" style="display:none"></select>
+    <div class="hgrp"><span class="hcap">すすめ方</span>
+      <div class="hrow seg"><button class="tab" id="tabWish">① 希望を聞く</button><span class="segArrow">▶</span><button class="tab" id="tabShuffle">② 席替え</button></div></div>
+    <div class="hgrp"><span class="hcap">画面の表示</span>
+      <div class="hrow"><button class="small" id="flip">向きを変える</button><button class="small" id="nameMode">名前：フルネーム</button><button class="small" id="sound">🔊 音あり</button></div></div>
+    <div id="timeBox"><div id="time"></div><div id="elapsed" hidden></div></div>
+  </header>
+
+  <main>
+    <div class="front top" id="deskTop"><div class="board"><i></i><i></i></div><div class="tdesk"><svg viewBox="0 0 200 80" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect x="70" y="2" width="34" height="9" rx="1.5" fill="#fff" stroke="#9aa5b8" stroke-width="1.2"/><rect x="73" y="4" width="28" height="1.5" fill="#cfd6e2"/><rect x="112" y="4" width="18" height="7" rx="1.5" fill="#4a90d9"/><rect x="4" y="11" width="192" height="12" rx="3" fill="#c98b4a" stroke="#8a5a2b" stroke-width="2"/><rect x="16" y="23" width="168" height="54" rx="3" fill="#a8692f" stroke="#7a4a1f" stroke-width="2"/><rect x="26" y="30" width="148" height="40" rx="3" fill="#b9773a" stroke="#8a5a2b" stroke-width="1.5"/><text x="100" y="58" text-anchor="middle" font-size="22" font-weight="bold" fill="#fff4dc" font-family="sans-serif" letter-spacing="6">教卓</text></svg></div></div>
+    <div id="grid"></div>
+    <div class="front bottom" id="deskBottom" style="display:none"><div class="board"><i></i><i></i></div><div class="tdesk"><svg viewBox="0 0 200 80" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect x="70" y="2" width="34" height="9" rx="1.5" fill="#fff" stroke="#9aa5b8" stroke-width="1.2"/><rect x="73" y="4" width="28" height="1.5" fill="#cfd6e2"/><rect x="112" y="4" width="18" height="7" rx="1.5" fill="#4a90d9"/><rect x="4" y="11" width="192" height="12" rx="3" fill="#c98b4a" stroke="#8a5a2b" stroke-width="2"/><rect x="16" y="23" width="168" height="54" rx="3" fill="#a8692f" stroke="#7a4a1f" stroke-width="2"/><rect x="26" y="30" width="148" height="40" rx="3" fill="#b9773a" stroke="#8a5a2b" stroke-width="1.5"/><text x="100" y="58" text-anchor="middle" font-size="22" font-weight="bold" fill="#fff4dc" font-family="sans-serif" letter-spacing="6">教卓</text></svg></div></div>
+  </main>
+
+  <section id="wishPanel">
+    <div class="legend">
+      <button class="lg front bulk" data-t="前" title="押すと、前エリアを希望する人をまとめて選べます">👆 前エリア希望：<b id="cntFront"></b></button>
+      <button class="lg back bulk" data-t="後ろ" title="押すと、後ろエリアを希望する人をまとめて選べます">👆 後ろエリア希望：<b id="cntBack"></b></button>
+      <button class="lg left bulk" data-t="左" title="押すと、左の列エリア（黒板に向かって左）を希望する人をまとめて選べます">👆 左の列希望：<b id="cntLeft"></b></button>
+      <button class="lg right bulk" data-t="右" title="押すと、右の列エリア（黒板に向かって右）を希望する人をまとめて選べます">👆 右の列希望：<b id="cntRight"></b></button>
+      <span class="lg fix">席を指定：<b id="cntFix"></b></span>
+      <button class="small" id="clearAll">希望をぜんぶ消す</button>
+    </div>
+    <div id="chips"></div>
+  </section>
+
+  <div id="msg">読み込み中…</div>
+  <div id="shuffleBar"><span id="orderBtns" class="orderBox">出席番号順<br><button class="orderBtn" id="ordOpen">📋 座席を表示</button></span><span class="orderBox">発表のしかた<br><button class="modeBtn" data-m="1">① パッと</button> <button class="modeBtn" data-m="2">② テンポよく</button> <button class="modeBtn" data-m="3">③ 一人ずつ</button></span><span class="orderBox">演出<br><button class="modeBtn" id="fxBtn">🎬 設定</button></span><span class="orderBox">発表スピード<br><button class="stepIco" data-step="speed" data-d="-1" title="ゆっくりにする">🐢</button> <input type="range" id="speed" min="0.5" max="2" step="0.25" value="1"> <button class="stepIco" data-step="speed" data-d="1" title="はやくする">🐇</button> <b id="speedVal">1倍</b></span><button id="start">席替えスタート！</button><button id="skipBtn" style="display:none">⏩ 残りをぜんぶ出す</button><span id="printBtns" style="display:none"><button class="printBtn" data-flip="1">🖨 印刷（教卓から見た図）</button> <button class="printBtn" data-flip="0">🖨 印刷（生徒から見た図）</button></span><button id="ordBack" style="display:none">↩ もどる</button></div>
+  <style id="pageStyle"></style>
+  <div id="printArea"></div>
+
+  <div id="count" hidden></div>
+  <canvas id="confetti" hidden></canvas>
+  <div id="fly" hidden></div>
+  <div id="fly2" hidden></div>
+  <div id="ev1" hidden></div>
+  <div id="ev2" hidden></div>
+  <div id="ddAlert" hidden><div class="tape top"></div><div class="tape bottom"></div><div class="txt">⚡ 入れかえチャンス！？</div></div>
+  <div id="ddBig" hidden></div>
+  <div id="glitch" hidden></div>
+  <div id="blackout" hidden><div class="crt"></div><div class="dots">・・・</div><div class="orb"></div>
+    <button id="boSkip">⏩ 残りをぜんぶ出す</button></div>
+  <div id="flash"></div>
+  <div id="switching"><div class="sw-box"><div class="sw-sp"></div><span id="swText">読み込み中…</span></div></div>
+  <div id="wheel" hidden></div>
+  <div id="banner" hidden>🎉 席替え完了！ 🎉</div>
+
+  <div id="ordPop" hidden>
+    <div class="pop-box">
+      <div class="dd-title">📋 出席番号順の座席を表示</div>
+      <div class="ord-hint">席替えの結果は変わりません。見る・印刷するだけです。</div>
+      <div class="pop-btns">
+        <button class="ordGo" data-right="0">左前から<br><small>（生徒から見て）</small></button>
+        <button class="ordGo" data-right="1">右前から<br><small>（生徒から見て）</small></button>
+      </div>
+      <button class="dd-cancel" id="ordCancel">やめる</button>
+    </div>
+  </div>
+
+  <div id="ddPop" class="pop" hidden>
+    <div class="pop-box">
+      <div class="dd-title" id="ddTitle">🎬 演出の設定（③一人ずつのとき）</div>
+
+      <div class="only3">
+      <div class="dd-sec">入れかえチャンスは何回？ <span class="dd-cur" id="ddCur"></span></div>
+      <div class="dd-btns" id="ddCount">
+        <button data-n="0">0回</button><button data-n="1">1回</button><button data-n="2">2回</button>
+        <button data-n="3">3回</button><button data-n="4">4回</button><button data-n="5">5回</button>
+        <button data-n="r" class="dd-rand">🎲 おまかせ</button>
+      </div>
+      </div>
+
+      <div class="dd-sec">大どんでん返しが出る確率<br><span class="dd-note">（めったに出ない、特別な演出！？）</span></div>
+      <div class="fk-row">
+        <input type="range" class="bigrange gold" id="bigRate" min="0" max="50" step="5">
+        <b id="bigRateVal"></b></div>
+      <label class="big2Row"><input type="checkbox" id="bigOff"> 大どんでん返しは出さない</label>
+      <div class="dd-note only2">（②では、最後の5人のどこか、または完了のあとで出ます）</div>
+
+      <div class="only3">
+      <div class="dd-sec fk-head">フェイント <span class="dd-cur" id="fkCur"></span>
+        <button class="fk-rand" id="fkAuto">🎲 おまかせ</button></div>
+      <div id="fkBody">
+      <div class="fk-row">出る確率
+        <input type="range" class="bigrange" id="fkRate" min="0" max="100" step="5">
+        <b id="fkRateVal"></b></div>
+      <div class="fk-row"><span class="fk-back" data-step="fkKind" data-d="-1">途中で引き返す</span>
+        <input type="range" class="bigrange blue" id="fkKind" min="0" max="100" step="5">
+        <span class="fk-far" data-step="fkKind" data-d="1">ちがう席まで行く</span></div>
+      <div class="fk-kindval" id="fkKindVal"></div>
+      </div>
+      </div>
+
+      <div class="dd-foot">
+        <button class="dd-ok" id="ddOk">これで決定！</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="overlay" hidden>
+    <div class="pop-box">
+      <div id="popTitle"></div>
+      <div class="pop-btns">
+        <button class="b-front" data-t="前">前エリア</button>
+        <button class="b-back" data-t="後ろ">後ろエリア</button>
+        <button class="b-left" data-t="左">左の列</button>
+        <button class="b-right" data-t="右">右の列</button>
+        <button class="b-fix" data-t="固定">席を指定</button>
+        <button class="b-none" data-t="なし">希望なし</button>
+        <button class="b-cancel" data-t="cancel">やめる</button>
+      </div>
+    </div>
+  </div>
+
+<script src="shim.js"></script>
+<script src="core.js"></script>
+<script>
+  let info = null;      // 教室の形・名前
+  let prefs = {};       // みんなの希望 { 生徒のid: {type:'前'|'後ろ'|'固定', r, c} }
+  let cells = null;     // 席替えの結果
+  let flipped = false;  // true = 教卓から見た向き
+  let busy = false;
+  let orderTitle = false; // 今の並びが出席番号順か（印刷のタイトル用）
+  let bulk = null;      // まとめて選んでいる希望（'前'／'後ろ'／null）
+  let saveTimer = null;  // まとめて選ぶときの保存待ち
+  let mode = 'wish';    // 'wish' = 希望を聞く ／ 'shuffle' = 席替え
+  let picking = null;   // 席を指定中の生徒のid
+  let current = null;   // 窓で選んでいる生徒
+  let byId = {};
+
+  const $ = id => document.getElementById(id);
+  const grid = $('grid');
+  const seatKey = (r, c) => r + '-' + c;
+  const esc = s => String(s).replace(/[&<>"']/g, ch =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const say = t => ($('msg').textContent = t);
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function prefsArr() {
+    return Object.keys(prefs).map(id => ({ id: id, type: prefs[id].type, r: prefs[id].r || '', c: prefs[id].c || '' }));
+  }
+
+  function pins() {
+    const m = {};
+    Object.keys(prefs).forEach(no => {
+      if (prefs[no].type === '固定') m[seatKey(prefs[no].r, prefs[no].c)] = no;
+    });
+    return m;
+  }
+
+  // その席が入っているエリア（前・後ろと、左・右は重なることがある）
+  function zoneOf(r, c) {
+    const z = [];
+    if (r <= info.frontLimit) z.push('zone-front');
+    else if (r >= info.backLimit) z.push('zone-back');
+    if (info.leftLimit && c <= info.leftLimit) z.push('zone-left');
+    else if (info.rightLimit && c >= info.rightLimit) z.push('zone-right');
+    return z;
+  }
+  const AREA_NAME = { '前': '前エリア', '後ろ': '後ろエリア', '左': '左の列エリア（黒板に向かって左）', '右': '右の列エリア（黒板に向かって右）' };
+
+  // 机が1台もない列・行（通路）は細くする
+  function tracks(n, used) {
+    const a = [];
+    for (let i = 1; i <= n; i++) a.push(used.has(i) ? '1fr' : '0.3fr');
+    if (flipped) a.reverse();
+    return a.join(' ');
+  }
+
+  /* ---------- 画面に出す名前（フルネーム／苗字だけ／名前だけ） ---------- */
+  let disp = {}; // 番号 → 画面に出す名前
+
+  function makeDisplayNames() {
+    const nm = info.nameMode || '苗字だけ';
+    const ps = info.students.map(s => {
+      const parts = String(s.name).trim().split(/[\s　]+/);
+      return {
+        id: s.id, full: s.name,
+        sei: parts.length > 1 ? parts[0] : '',
+        mei: parts.length > 1 ? parts.slice(1).join('') : '',
+      };
+    });
+    disp = {};
+    ps.forEach(p => {
+      if (nm === 'フルネーム' || !p.sei) { disp[p.id] = p.full; return; } // スペースがない名前はそのまま
+      const bySei = nm === '苗字だけ';
+      const main = bySei ? p.sei : p.mei;
+      const sub = bySei ? p.mei : p.sei;
+      // 同じ苗字（名前）の人がいるときは、もう一方の最初の文字を足す（それでも同じなら2文字…）
+      const others = ps.filter(q => q !== p && q.sei && (bySei ? q.sei : q.mei) === main)
+                       .map(q => (bySei ? q.mei : q.sei));
+      if (!others.length) { disp[p.id] = main; return; }
+      let k = 1;
+      while (k < sub.length && others.some(o => o.slice(0, k) === sub.slice(0, k))) k++;
+      disp[p.id] = bySei ? main + ' ' + sub.slice(0, k) : main + '（' + sub.slice(0, k) + '）';
+    });
+    $('nameMode').textContent = '名前：' + nm;
+  }
+  const dn = id => disp[id] || (byId[id] ? byId[id].name : '');
+
+  // 名前を、席のマスに入るいちばん大きな文字にする
+  function fit(el) {
+    const nameEl = el.querySelector('.name');
+    if (!nameEl || !el.isConnected) return;
+    const w = el.clientWidth * 0.9;
+    let size = Math.min(el.clientHeight * 0.48, 140);
+    nameEl.style.fontSize = size + 'px';
+    while (nameEl.scrollWidth > w && size > 8) {
+      size *= 0.9;
+      nameEl.style.fontSize = size + 'px';
+    }
+  }
+
+  function setName(el, no, name, mark) {
+    el.innerHTML = '<div class="no">' + esc(no) + (mark ? ' ' + mark : '') + '</div>' +
+                   '<div class="name">' + esc(name) + '</div>';
+    fit(el);
+  }
+
+  /* ---------- 画面をかく ---------- */
+  function draw() {
+    $('tabWish').classList.toggle('on', mode === 'wish');
+    $('tabShuffle').classList.toggle('on', mode === 'shuffle');
+    $('wishPanel').style.display = mode === 'wish' ? '' : 'none';
+    $('shuffleBar').style.display = mode === 'shuffle' ? '' : 'none';
+    $('printBtns').style.display = cells && !busy ? '' : 'none';
+    document.body.classList.toggle('picking', !!picking);
+
+    const deskSet = new Set(info.desks);
+    grid.style.gridTemplateColumns = tracks(info.cols, new Set(info.desks.map(k => Number(k.split('-')[1]))));
+    grid.style.gridTemplateRows = tracks(info.rows, new Set(info.desks.map(k => Number(k.split('-')[0]))));
+    grid.innerHTML = '';
+    const active = new Set(info.active);
+    const pin = pins();
+    const res = {};
+    (cells || []).forEach(x => (res[seatKey(x.r, x.c)] = x));
+
+    for (let i = 0; i < info.rows; i++) {
+      for (let j = 0; j < info.cols; j++) {
+        const r = flipped ? info.rows - i : i + 1;
+        const c = flipped ? info.cols - j : j + 1;
+        const k = seatKey(r, c);
+        const d = document.createElement('div');
+        d.className = 'seat';
+        d.dataset.key = k;
+        if (!deskSet.has(k)) {
+          d.classList.add('aisle');           // 机がない（通路）
+        } else if (!active.has(k)) {
+          d.classList.add('empty');           // 机はあるが今回は空き
+        } else {
+          zoneOf(r, c).forEach(z => d.classList.add(z));
+          if (cells) {
+            const x = res[k];
+            setName(d, x ? x.no : '', x ? dn(x.id) : '', pin[k] ? '📌' : '');
+          } else if (pin[k]) {
+            const s = byId[pin[k]];
+            setName(d, s.no, dn(s.id), '📌');
+            d.classList.add('pinned');
+          } else {
+            setName(d, '', mode === 'wish' ? '' : '？');
+          }
+          d.onclick = () => onSeatClick(r, c);
+        }
+        grid.appendChild(d);
+      }
+    }
+    grid.querySelectorAll('.seat').forEach(fit); // 並べ終わってから文字の大きさを合わせる
+    $('deskTop').style.display = flipped ? 'none' : '';
+    $('deskBottom').style.display = flipped ? '' : 'none';
+    // 教卓の位置（生徒から見て左・真ん中・右。教卓から見た向きでは左右が逆になる）
+    const side = { '左': 'p-left', '真ん中': 'p-center', '右': 'p-right' };
+    const flip = { '左': '右', '真ん中': '真ん中', '右': '左' };
+    const pos = info.deskPos || '左';
+    $('deskTop').querySelector('.tdesk').className = 'tdesk ' + side[pos];
+    $('deskBottom').querySelector('.tdesk').className = 'tdesk ' + side[flip[pos]];
+    placeDesk();
+    if (mode === 'wish') drawChips();
+    if (typeof fxPanel === 'function') fxPanel();
+  }
+
+  // 教卓を、画面の端ではなく、席の並びの端（左なら一番左の列の上）にそろえる
+  function placeDesk() {
+    const g = $('grid').getBoundingClientRect();
+    if (!g.width) return;
+    // 教卓の大きさ：横幅は生徒の席1つ分と同じ、高さは絵の比率（200:80）に合わせる
+    const seat = $('grid').querySelector('.seat');
+    const sw = seat ? seat.getBoundingClientRect().width : window.innerWidth * 0.15;
+    const dh = Math.min(sw * 0.4, window.innerHeight * 0.09);   // 教卓の欄の高さ（10vh）に収まる大きさまで
+    const W = Math.round(80 * sw / dh);   // 絵の横の長さ（高さ80に対して）。席と同じ横幅になるように絵を描き直す
+    const svg = '<svg viewBox="0 0 ' + W + ' 80" aria-hidden="true">' +
+      '<rect x="' + (W / 2 - 30) + '" y="2" width="34" height="9" rx="1.5" fill="#fff" stroke="#9aa5b8" stroke-width="1.2"/>' +
+      '<rect x="' + (W / 2 + 12) + '" y="4" width="18" height="7" rx="1.5" fill="#4a90d9"/>' +
+      '<rect x="4" y="11" width="' + (W - 8) + '" height="12" rx="3" fill="#c98b4a" stroke="#8a5a2b" stroke-width="2"/>' +
+      '<rect x="16" y="23" width="' + (W - 32) + '" height="54" rx="3" fill="#a8692f" stroke="#7a4a1f" stroke-width="2"/>' +
+      '<rect x="26" y="30" width="' + (W - 52) + '" height="40" rx="3" fill="#b9773a" stroke="#8a5a2b" stroke-width="1.5"/>' +
+      '<text x="' + (W / 2) + '" y="58" text-anchor="middle" font-size="22" font-weight="bold" fill="#fff4dc" font-family="sans-serif" letter-spacing="6">教卓</text></svg>';
+    ['deskTop', 'deskBottom'].forEach(id => {
+      const t = $(id).querySelector('.tdesk');
+      t.style.width = sw + 'px'; t.style.height = dh + 'px';
+      t.innerHTML = svg;
+    });
+    ['deskTop', 'deskBottom'].forEach(id => {
+      const fr = $(id), t = fr.querySelector('.tdesk');
+      const r = fr.getBoundingClientRect();
+      t.style.left = t.style.right = '';
+      if (t.classList.contains('p-left')) t.style.left = Math.max(0, g.left - r.left) + 'px';
+      if (t.classList.contains('p-right')) t.style.right = Math.max(0, r.right - g.right) + 'px';
+    });
+  }
+  window.addEventListener('resize', () => setTimeout(placeDesk, 50));
+
+  function drawChips() {
+    const chips = $('chips');
+    chips.innerHTML = '';
+    info.students.forEach(s => {
+      const p = prefs[s.id];
+      const b = document.createElement('button');
+      b.className = 'chip' + (p ? ' ' + { '前': 'front', '後ろ': 'back', '左': 'left', '右': 'right', '固定': 'fix' }[p.type] : '');
+      b.innerHTML = esc(s.no) + ' ' + esc(dn(s.id)) + (p && p.type === '固定' ? ' 📌' : '');
+      b.onclick = () => openPop(s);
+      chips.appendChild(b);
+    });
+
+    // 人数と席の数
+    const pin = pins();
+    const free = info.active.filter(k => !pin[k]).map(k => k.split('-').map(Number));
+    const list = Object.values(prefs);
+    const count = (id, type, inZone) => {
+      const n = list.filter(p => p.type === type).length, seats = free.filter(inZone).length;
+      $(id).textContent = n + '人／' + seats + '席';
+      $(id).classList.toggle('over', n > seats);
+    };
+    count('cntFront', '前', ([r]) => r <= info.frontLimit);
+    count('cntBack', '後ろ', ([r]) => r >= info.backLimit);
+    count('cntLeft', '左', ([, c]) => c <= info.leftLimit);
+    count('cntRight', '右', ([, c]) => c >= info.rightLimit);
+    $('cntFix').textContent = list.filter(p => p.type === '固定').length + '人';
+    document.querySelectorAll('button.lg.bulk').forEach(b => b.classList.toggle('on', bulk === b.dataset.t));
+    chips.classList.toggle('bulking', !!bulk);
+  }
+
+  /* ---------- 希望を聞く ---------- */
+  // 「前エリア希望」「後ろエリア希望」のボタン：押すと、希望する人をポンポン選べる（もう一度押すと終わり）
+  document.querySelectorAll('button.lg.bulk').forEach(b => {
+    b.onclick = () => {
+      if (busy) return;
+      bulk = bulk === b.dataset.t ? null : b.dataset.t;
+      picking = null;
+      say(bulk ? AREA_NAME[bulk] + 'を希望する人の名前を、つぎつぎにタッチしてください（もう一度タッチすると取り消し）' : '');
+      draw();
+    };
+  });
+  function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = null; save(); }, 700); }
+  function flushSave() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; save(); } }
+
+  function openPop(s) {
+    if (busy) return;
+    if (bulk) {   // まとめて選んでいるときは、押すだけで切りかえ
+      if (prefs[s.id] && prefs[s.id].type === bulk) delete prefs[s.id];
+      else prefs[s.id] = { type: bulk };
+      saveSoon();
+      draw();
+      return;
+    }
+    picking = null;
+    current = s;
+    $('popTitle').textContent = s.no + '　' + s.name + ' さん';
+    $('overlay').hidden = false;
+  }
+
+  document.querySelectorAll('.pop-btns button').forEach(b => {
+    b.onclick = () => {
+      const t = b.dataset.t;
+      $('overlay').hidden = true;
+      if (t === 'cancel') return;
+      if (t === '固定') {
+        picking = current.id;
+        say('「' + current.name + '」さんを座らせる席をタッチしてください');
+        draw();
+        return;
+      }
+      if (t === 'なし') delete prefs[current.id];
+      else prefs[current.id] = { type: t };
+      say('');
+      save();
+      draw();
+    };
+  });
+
+  function onSeatClick(r, c) {
+    if (mode !== 'wish' || !picking) return;
+    const k = seatKey(r, c);
+    const pin = pins();
+    if (pin[k] && pin[k] !== picking) delete prefs[pin[k]]; // 前にそこを指定していた人は「希望なし」に
+    prefs[picking] = { type: '固定', r: r, c: c };
+    picking = null;
+    say('');
+    save();
+    draw();
+  }
+
+  function save() {
+    if (demoEnd) return;   // 演出のお試し中は、みんなの希望も保存しない
+    google.script.run
+      .withSuccessHandler(res => {
+        if (res.rejected && res.rejected.length) {
+          res.rejected.forEach(id => delete prefs[id]);
+          say('その席は選べません。ほかの席にしてください。');
+          draw();
+        }
+      })
+      .withFailureHandler(() => say('保存できませんでした。もう一度ためしてください。'))
+      .bSavePrefs(info.classId, prefsArr());
+  }
+
+  let clearTimer = null;
+  $('clearAll').onclick = () => {
+    const b = $('clearAll');
+    if (!clearTimer) {
+      b.textContent = '本当に消す？（もう一度タッチ）';
+      clearTimer = setTimeout(() => { b.textContent = '希望をぜんぶ消す'; clearTimer = null; }, 3000);
+      return;
+    }
+    clearTimeout(clearTimer);
+    clearTimer = null;
+    b.textContent = '希望をぜんぶ消す';
+    prefs = {};
+    picking = null;
+    save();
+    draw();
+    say('希望をぜんぶ消しました');
+  };
+
+  /* ---------- 切りかえ ---------- */
+  $('tabWish').onclick = () => {
+    if (busy || !info || info.error) return;
+    bulk = null;
+    $('elapsed').hidden = true;
+    mode = 'wish'; cells = null; picking = null; endOrderView();
+    say('名前をタッチして、希望を選んでください');
+    draw();
+  };
+  $('tabShuffle').onclick = () => {
+    if (busy || !info || info.error) return;
+    flushSave();   // まとめて選んだ希望を、すぐ保存
+    bulk = null;
+    $('elapsed').hidden = true;
+    mode = 'shuffle'; cells = null; picking = null; endOrderView();
+    say('ボタンを押すと席替えが始まります');
+    draw();
+    openDondenPop();   // 「どんでん返しは何回？」をみんなに聞く
+  };
+  $('flip').onclick = () => {
+    if (busy || !info || info.error) return;
+    flipped = !flipped;
+    draw();
+  };
+
+  /* ---------- 効果音（ブラウザの中で音を作るので、音声ファイルは不要） ---------- */
+  let soundOn = true;
+  let ac = null;
+  let noiseBuf = null;
+  let rollTimer = null;
+
+  function audio() {
+    if (!soundOn) return null;
+    if (!ac) {
+      try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
+    }
+    if (ac.state === 'suspended') ac.resume();
+    return ac;
+  }
+  // すべての音はここを通る。cutAll() で、鳴っている音を一瞬で止められる（フリーズ演出用）
+  function bus(a) {
+    if (!a.bus) { a.bus = a.createGain(); a.bus.connect(a.destination); }
+    return a.bus;
+  }
+  function cutAll() {
+    drumroll(false);
+    if (!ac || !ac.bus) return;
+    ac.bus.gain.setValueAtTime(0, ac.currentTime);
+    ac.bus = null;
+  }
+  // 時間をずらして鳴らせる音（f1 を入れると音の高さが変わる）
+  function sfx(type, f0, f1, t0, dur, vol) {
+    const a = audio(); if (!a) return;
+    const t = a.currentTime + t0, o = a.createOscillator(), g = a.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(bus(a));
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  function sfxNoise(t0, dur, vol, type, freq) {
+    const a = audio(); if (!a) return;
+    if (!noiseBuf) {
+      noiseBuf = a.createBuffer(1, a.sampleRate, a.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const t = a.currentTime + t0, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+    s.buffer = noiseBuf; s.loop = true;
+    f.type = type; f.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(bus(a));
+    s.start(t); s.stop(t + dur + 0.05);
+  }
+  function tone(freq, dur, type, vol, when) {
+    const a = audio(); if (!a) return;
+    const t = a.currentTime + (when || 0);
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(bus(a));
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  function noise(dur, vol, hp) {
+    const a = audio(); if (!a) return;
+    if (!noiseBuf) {
+      noiseBuf = a.createBuffer(1, a.sampleRate, a.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const t = a.currentTime;
+    const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+    s.buffer = noiseBuf;
+    f.type = 'highpass'; f.frequency.value = hp || 1000;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(bus(a));
+    s.start(t); s.stop(t + dur + 0.05);
+  }
+  function drumroll(on, vol) {            // ドラムロール
+    clearInterval(rollTimer); rollTimer = null;
+    if (on) rollTimer = setInterval(() => noise(0.05, (vol || 0.12) * (0.7 + Math.random() * 0.6), 1200), 45);
+  }
+  function riser(dur) {                   // だんだん高くなる音
+    const a = audio(); if (!a) return;
+    const t = a.currentTime;
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(180, t);
+    o.frequency.exponentialRampToValueAtTime(900, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.06, t + dur * 0.9);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(bus(a));
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  const beep = f => tone(f, 0.25, 'sine', 0.3);
+  const popSound = () => tone(500 + Math.random() * 500, 0.12, 'square', 0.05);
+  function cymbal() { noise(1.2, 0.35, 3000); tone(196, 0.5, 'triangle', 0.25); }   // ジャーン
+  function fanfare() {                    // ファンファーレ
+    [[523, 0], [659, 0.15], [784, 0.3], [1047, 0.45]].forEach(([f, w]) => tone(f, 0.35, 'triangle', 0.22, w));
+    [523, 659, 784, 1047].forEach(f => tone(f, 1.5, 'triangle', 0.1, 0.7));
+  }
+
+  $('sound').onclick = () => {
+    soundOn = !soundOn;
+    $('sound').textContent = soundOn ? '🔊 音あり' : '🔇 音なし';
+    if (!soundOn) drumroll(false);
+  };
+
+  /* ---------- 紙吹雪 ---------- */
+  function confetti() {
+    const cv = $('confetti');
+    cv.hidden = false;
+    const W = cv.width = innerWidth, H = cv.height = innerHeight;
+    const ctx = cv.getContext('2d');
+    const colors = ['#ff6b3d', '#ffb300', '#4caf50', '#2f6fd6', '#e91e63', '#9c27b0'];
+    const ps = Array.from({ length: 240 }, () => ({
+      x: Math.random() * W, y: -Math.random() * H * 0.7,
+      vx: (Math.random() - 0.5) * 4, vy: 2 + Math.random() * 4,
+      s: 8 + Math.random() * 10, a: Math.random() * 6.28, va: (Math.random() - 0.5) * 0.3,
+      c: colors[Math.floor(Math.random() * colors.length)],
+    }));
+    const end = Date.now() + 5500;
+    (function frame() {
+      ctx.clearRect(0, 0, W, H);
+      ps.forEach(p => {
+        p.x += p.vx; p.y += p.vy; p.vy += 0.03; p.a += p.va;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a);
+        ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2);
+        ctx.restore();
+      });
+      if (Date.now() < end) requestAnimationFrame(frame);
+      else { ctx.clearRect(0, 0, W, H); cv.hidden = true; }
+    })();
+  }
+  $('banner').onclick = () => ($('banner').hidden = true);
+
+  /* ---------- 席替え（ドキドキ演出つき） ---------- */
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  function revealSeat(e, map) {
+    const x = map[e.dataset.key];
+    if (x) setName(e, x.no, dn(x.id));
+    e.classList.add('pop');
+  }
+
+  /* ---------- 発表のしかた（① パッと ② テンポよく ③ 一人ずつ） ---------- */
+  // ためし見用：URLの最後に &demo=endbig を付けて開くと、②③で毎回「完了のあとの大どんでん返し」が出る（生徒には見えない）
+  let demoEnd = false;
+  try {
+    google.script.url.getLocation(loc => {
+      demoEnd = !!(loc && loc.parameter && loc.parameter.demo === 'endbig');
+      if (demoEnd) {   // 先生の「演出のお試し」から開いたとき：結果は保存しない
+        const b = document.createElement('div');
+        b.id = 'demoBadge';
+        b.textContent = '🎬 演出のお試し中：②か③で「席替え完了！」のあとに大どんでん返しが出ます（結果は保存されません）';
+        b.style.cssText = 'position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:60;background:#fff6ea;border:2px solid #ff9f43;border-radius:10px;padding:4px 12px;font-size:14px;color:#8a4b00;pointer-events:none';
+        document.body.appendChild(b);
+      }
+    });
+  } catch (e) {}
+  let revealMode = '2';
+  try { revealMode = localStorage.getItem('revealMode') || '2'; } catch (e) {}
+  function drawModeBtns() {
+    document.querySelectorAll('.modeBtn').forEach(b => b.classList.toggle('on', b.dataset.m === revealMode));
+  }
+  document.querySelectorAll('.modeBtn[data-m]').forEach(b => {
+    b.onclick = () => {
+      if (busy) return;
+      revealMode = b.dataset.m;
+      try { localStorage.setItem('revealMode', revealMode); } catch (e) {}
+      drawModeBtns();
+      if (pend) drawDdPop();
+      if (typeof fxPanel === 'function') fxPanel();
+    };
+  });
+  drawModeBtns();
+
+  // 「とばす」ボタン：残りの席をぜんぶ一気に出す
+  let skip = false;
+  let skipResolve = null;
+  let skipP = null;
+  // 発表スピード（スライドバー）。発表の途中でも変えられ、次の動きから反映される
+  let speed = 1;
+  const speedLabel = v => (v === 1 ? '1倍' : v.toFixed(2).replace(/0$/, '').replace(/\.0$/, '') + '倍');
+  function setSpeed(v) {
+    speed = Math.min(2, Math.max(0.5, Number(v) || 1));
+    $('speed').value = speed;
+    $('speedVal').textContent = speedLabel(speed);
+  }
+  $('speed').oninput = () => setSpeed($('speed').value);
+  // どんでん返しのイベント中は、発表スピードに関係なく、いつもの速さ（1倍）で見せる（ドキドキの時間を短くしない）
+  let inEvent = false;
+  const spd = () => (inEvent ? 1 : speed);
+  const wait = ms => Promise.race([sleep(ms / spd()), skipP]);
+  $('skipBtn').onclick = () => { skip = true; if (skipResolve) skipResolve(); };
+  $('boSkip').onclick = () => $('skipBtn').onclick();
+
+  // 一人ずつ：名前のカードが真ん中に出てから、席に飛んでいく
+  /**
+   * 名前のカードを真ん中に大きく出してから、席に飛ばす
+   *   items = [{ el: 席, x: 生徒 }]  1人なら真ん中に1枚、2人なら左右に2枚出して同時に飛ばす
+   */
+  // 名前のカードを真ん中にポンと出す（大どんでん返しの前ふり用。flyCards の出だしと同じ見た目）
+  function popFly(x) {
+    const f = $('fly');
+    f.style.transition = 'none';
+    f.style.left = '22vw'; f.style.top = '24vh'; f.style.width = '56vw'; f.style.height = '34vh';
+    f.innerHTML = '<div class="fno">' + esc(x.no) + '番</div><div class="fname" style="font-size:11vh">' + esc(dn(x.id)) + '</div>';
+    f.hidden = false;
+    f.classList.remove('popin'); void f.offsetWidth; f.classList.add('popin');
+    tone(523, 0.15, 'triangle', 0.15);
+  }
+
+  async function flyCards(items, opts) {
+    const flies = [$('fly'), $('fly2')];
+    const boxes = items.length === 1
+      ? [[22, 24, 56, 34]]                       // 1枚：真ん中（left, top, width, height を vw/vh で）
+      : [[3, 25, 45, 32], [52, 25, 45, 32]];     // 2枚：左と右
+    const base = items.length === 1 ? 11 : 9;
+    items.forEach((it, i) => {
+      const f = flies[i];
+      const bx = boxes[i];
+      f.style.transition = 'none';
+      f.style.left = bx[0] + 'vw'; f.style.top = bx[1] + 'vh';
+      f.style.width = bx[2] + 'vw'; f.style.height = bx[3] + 'vh';
+      f.innerHTML = '<div class="fno">' + esc(it.x.no) + '番</div><div class="fname" style="font-size:' + base + 'vh">' + esc(dn(it.x.id)) + '</div>';
+      f.hidden = false;
+      f.classList.remove('popin'); void f.offsetWidth; f.classList.add('popin');
+      const fn = f.querySelector('.fname');
+      let size = base;
+      while (fn.scrollWidth > f.clientWidth * 0.92 && size > 4) { size *= 0.9; fn.style.fontSize = size + 'vh'; }
+    });
+    tone(523, 0.15, 'triangle', 0.15);
+    if (items.length === 2) {
+      // 2人のときは、じっくりじらす
+      drumroll(true, 0.15);
+      await wait(2600);
+      drumroll(false);
+    } else {
+      await wait(1100);
+    }
+    if (skip) { flies.forEach(f => (f.hidden = true)); return; }
+
+    // ---- フェイント（たまにだけ） ----
+    const rectOf = el => el.getBoundingClientRect();
+    // 先生用画面で決めた確率（フェイント全体／そのうち「ちがう席まで行く」）
+    const fakeRate = ((info.fakeAuto ? info.autoFakeRate : info.fakeRate) ?? 25) / 100;
+    const farRate = ((info.fakeAuto ? info.autoFakeFarRate : info.fakeFarRate) ?? 50) / 100;
+    if (items.length === 1 && opts && opts.decoys && opts.decoys.length && Math.random() < fakeRate) {
+      // 1人のとき：ちがう席に向かうと見せかけて……
+      // おとりの席は、本当の席からなるべく遠いところ（大きく進路変更して見えるように）
+      const decoy = farFrom(items[0].el, opts.decoys);
+      if (Math.random() < farRate) {
+        await moveCard(flies[0], rectOf(decoy), 650);          // ちがう席まで行って
+        if (skip) { flies[0].hidden = true; return; }
+        await wobble(flies[0]);                                // 「あれ？」
+      } else {
+        await moveCard(flies[0], towards(flies[0], rectOf(decoy), 0.8), 550);  // ちがう席のすぐ近くまで行って、大きく進路変更
+        if (skip) { flies[0].hidden = true; return; }
+        await wobble(flies[0]);
+      }
+      if (skip) { flies[0].hidden = true; return; }
+    }
+    // 2枚のとき、いったん止まる席（opts.dest）。指定がなければ本当の席
+    const dest = items.map((it, i) => (opts && opts.dest ? opts.dest[i] : it.el));
+    if (items.length === 2) {
+      const roll = Math.random();
+      if (roll < 0.35) {
+        // 2人のとき：おたがいの席に入れかわるように飛んで……
+        await Promise.all([
+          moveCard(flies[0], rectOf(dest[1]), 750),
+          moveCard(flies[1], rectOf(dest[0]), 750),
+        ]);
+        if (skip) { flies.forEach(f => (f.hidden = true)); return; }
+        await Promise.all([wobble(flies[0]), wobble(flies[1])]);
+      } else if (roll < 0.6) {
+        // 途中までおたがいの席に向かって、引き返す
+        await Promise.all([
+          moveCard(flies[0], halfway(flies[0], rectOf(dest[1])), 500),
+          moveCard(flies[1], halfway(flies[1], rectOf(dest[0])), 500),
+        ]);
+        if (skip) { flies.forEach(f => (f.hidden = true)); return; }
+        await Promise.all([wobble(flies[0]), wobble(flies[1])]);
+      }
+      if (skip) { flies.forEach(f => (f.hidden = true)); return; }
+    }
+
+    // 席に向かって、同時に飛ぶ（2枚のときは、いったん止まる席へ）
+    riser(0.7);
+    await Promise.all(items.map((it, i) => moveCard(flies[i], rectOf(dest[i]), 700)));
+    if (!(opts && opts.keep)) flies.forEach(f => (f.hidden = true));
+  }
+
+  /**
+   * ②の「最後の2人」の1つ前：大きなカードが、残り3席の上を迷いながら行ったり来たりして決まる
+   */
+  async function hesitate(e, x, cands) {
+    const f = $('fly');
+    f.style.transition = 'none';
+    f.style.left = '22vw'; f.style.top = '24vh'; f.style.width = '56vw'; f.style.height = '34vh';
+    f.innerHTML = '<div class="fno">' + esc(x.no) + '番</div><div class="fname" style="font-size:11vh">' + esc(dn(x.id)) + '</div>';
+    f.hidden = false;
+    f.classList.remove('popin'); void f.offsetWidth; f.classList.add('popin');
+    const fn = f.querySelector('.fname');
+    let size = 11;
+    while (fn.scrollWidth > f.clientWidth * 0.92 && size > 4) { size *= 0.9; fn.style.fontSize = size + 'vh'; }
+    $('msg').classList.add('big');
+    say('のこり' + cands.length + '席……' + x.no + '番　' + dn(x.id) + ' さんは、どこに……？');
+    cands.forEach(c => c.classList.add('suspense'));
+    drumroll(true, 0.1);
+    await wait(1500);
+    // 残りの席の上を、迷いながら行ったり来たり
+    // 見た目で止まる回数（最後の本当の席も入れて）：1回（迷わずそのまま）5%、2回 43%、3回 38%、4回 9%、5回 5%
+    // hops は、本当の席に行く前に止まる回数（見た目の回数 − 1）
+    const rr = Math.random();
+    const hops = rr < 0.05 ? 0 : rr < 0.48 ? 1 : rr < 0.86 ? 2 : rr < 0.95 ? 3 : 4;
+    let last = null;
+    for (let k = 0; k < hops && !skip; k++) {
+      // 同じ席に続けて止まらない。最後に止まる席は、本当の席以外（そうしないと最後の動きが見えなくなる）
+      let choices = cands.filter(c => c !== last && (k < hops - 1 || c !== e));
+      if (!choices.length) choices = cands.filter(c => c !== last);
+      const c = choices[Math.floor(Math.random() * choices.length)];
+      await moveCard(f, lifted(c.getBoundingClientRect()), 420 + Math.random() * 300);
+      tone(600 + k * 80, 0.1, 'triangle', 0.12);
+      await wait(350 + Math.random() * 450);           // 迷っている「間」
+      last = c;
+    }
+    drumroll(false);
+    cands.forEach(c => c.classList.remove('suspense'));
+    if (skip) { f.hidden = true; return; }
+    // ここだ！
+    await moveCard(f, e.getBoundingClientRect(), 380);
+    f.hidden = true;
+  }
+
+  // カードを指定の場所・大きさまで動かす
+  function moveCard(f, r, ms) {
+    const fn = f.querySelector('.fname');
+    f.classList.remove('popin', 'wobble'); void f.offsetWidth;
+    ms = ms / spd();
+    const tr = (ms / 1000) + 's ease-in-out';
+    f.style.transition = 'left ' + tr + ', top ' + tr + ', width ' + tr + ', height ' + tr;
+    f.style.left = r.left + 'px'; f.style.top = r.top + 'px';
+    f.style.width = r.width + 'px'; f.style.height = r.height + 'px';
+    fn.style.transition = 'font-size ' + tr;
+    fn.style.fontSize = Math.min(r.height * 0.4, r.width / Math.max(fn.textContent.length, 3)) + 'px';
+    // 席番号も、カードの大きさに合わせて小さくする（大きいままだと、名前の下が見切れるため）
+    const fno = f.querySelector('.fno');
+    if (fno) { fno.style.transition = 'font-size ' + tr; fno.style.fontSize = Math.min(window.innerHeight * 0.035, r.height * 0.17) + 'px'; }
+    return Promise.race([sleep(ms + 50), skipP]);
+  }
+
+  // 今の場所から目的の席へ、割合 k だけ進んだところ（大きさも同じ割合）
+  function towards(f, r, k) {
+    const c = f.getBoundingClientRect();
+    return {
+      left: c.left + (r.left - c.left) * k, top: c.top + (r.top - c.top) * k,
+      width: c.width + (r.width - c.width) * k, height: c.height + (r.height - c.height) * k,
+    };
+  }
+  // 本当の席から遠い席を選ぶ（遠い順に並べた上位3分の1から、ランダム）
+  function farFrom(target, list) {
+    const p = e => e.getBoundingClientRect();
+    const t0 = p(target);
+    const d = e => { const r = p(e); return Math.hypot(r.left - t0.left, r.top - t0.top); };
+    const sorted = list.slice().sort((a, b) => d(b) - d(a));
+    const top = sorted.slice(0, Math.max(1, Math.ceil(sorted.length / 3)));
+    return top[Math.floor(Math.random() * top.length)];
+  }
+  // 今の場所と目的の席の、ちょうど中間（大きさも中間）
+  function halfway(f, r) {
+    const c = f.getBoundingClientRect();
+    return {
+      left: (c.left + r.left) / 2, top: (c.top + r.top) / 2,
+      width: (c.width + r.width) / 2, height: (c.height + r.height) / 2,
+    };
+  }
+
+  // 「あれ？」と首をかしげる動き
+  async function wobble(f) {
+    f.classList.remove('wobble'); void f.offsetWidth;
+    f.classList.add('wobble');
+    tone(220, 0.12, 'square', 0.07);
+    setTimeout(() => tone(196, 0.15, 'square', 0.07), 150);
+    await wait(700);
+    f.classList.remove('wobble');
+  }
+
+  // 最後の2人：2枚のカードを同時に出して、同時に飛ばす
+  async function finalPair(elA, elB, map, done) {
+    const pair = shuffle([elA, elB]).map(el => ({ el: el, x: map[el.dataset.key] }));  // 左右のカードはランダム
+    // 最後に「やっぱり入れかわる」かどうか（半々）。入れかわるときは、いったん逆の席に止まる
+    const finalSwap = Math.random() < 0.5;
+    const dest = finalSwap ? [pair[1].el, pair[0].el] : [pair[0].el, pair[1].el];
+    $('msg').classList.add('big');
+    say('のこりの2人は……');
+    await flyCards(pair, { dest: dest, keep: true });
+    const flies = [$('fly'), $('fly2')];
+    if (skip) { flies.forEach(f => (f.hidden = true)); return; }
+    // いったん止まって……「このまま決定？ それとも……？」
+    dest.forEach(el => el.classList.add('suspense'));
+    say('このまま決定……？ それとも……？');
+    drumroll(true, 0.16);
+    riser(2.6);
+    await wait(2800);
+    drumroll(false);
+    dest.forEach(el => el.classList.remove('suspense'));
+    if (skip) { flies.forEach(f => (f.hidden = true)); return; }
+    say('');   // 結果の文字は、カードが席に収まってから出す
+    if (finalSwap) {
+      // やっぱり入れかわる！
+      whoosh();
+      await Promise.all(pair.map((it, i) => moveCard(flies[i], it.el.getBoundingClientRect(), 330)));
+      await wait(150);
+      say('やっぱり入れかわる！！');
+    } else {
+      // そのまま決定（カードがその場でぐっと止まってから）
+      await Promise.all(flies.map(f => wobble(f)));
+      await wait(150);
+      say('そのまま決定！！');
+    }
+    flies.forEach(f => (f.hidden = true));
+    pair.forEach(it => { revealSeat(it.el, map); done.add(it.el); it.el.classList.add('suspense'); });
+    cymbal();
+    await wait(1400);
+    pair.forEach(it => it.el.classList.remove('suspense'));
+  }
+
+  /**
+   * 発表する順番を決める（ランダム）。
+   * ただし最後の2席は「一番前の席」と「一番後ろの席」にする（盛り上がるので）。
+   * みんなの前で席を指定した人（最初から出ている席）や、前・後ろエリアを希望した人の席は選ばない。
+   */
+  function arrangeOrder(els, map) {
+    const order = shuffle(els);
+    if (els.length < 2) return { order: order, special: false };
+    const ok = e => {
+      const x = map[e.dataset.key];
+      const p = x && prefs[x.id];
+      return x && !(p && (p.type === '前' || p.type === '後ろ'));
+    };
+    const rowOf = e => Number(e.dataset.key.split('-')[0]);
+    // ふつうは、前・後ろの希望を出していない人の席から選ぶ（いなければ全員から）
+    let pool = order.filter(ok);
+    if (pool.length < 2) pool = order;
+    let F = Math.min(...pool.map(rowOf)), B = Math.max(...pool.map(rowOf));
+    if (F === B) {   // 全員が同じ列のとき（ほとんどない）は、最後の2人をそのまま使う
+      return { order: order, special: true };
+    }
+    const fronts = pool.filter(e => rowOf(e) === F);
+    const backs = pool.filter(e => rowOf(e) === B);
+    // 最後の3席は「前・前・後ろ」か「前・後ろ・後ろ」（どちらになるかはランダム）。
+    // 3人前の人がどこに行くか、読めないようにするため。
+    // 3席のうち、同じ列が2つある方の1席を先に決める。だから最後の2席は、必ず「前と後ろ」になる
+    // （一番前・一番後ろの列が、前・後ろの希望の人でうまっているときは、その次に前・後ろの列を使う）
+    const canFFB = fronts.length >= 2 && els.length >= 4, canFBB = backs.length >= 2 && els.length >= 4;
+    let pick;
+    if (canFFB && (!canFBB || Math.random() < 0.5)) pick = [fronts[1]].concat(shuffle([fronts[0], backs[0]]));
+    else if (canFBB) pick = [backs[1]].concat(shuffle([fronts[0], backs[0]]));
+    else pick = shuffle([fronts[0], backs[0]]);
+    const rest = order.filter(e => !pick.includes(e));
+    return { order: rest.concat(pick), special: true };
+  }
+
+  // 「のこり2席は、一番前と一番後ろ！」の演出
+  async function showFrontBack(a, b) {
+    $('msg').classList.add('big');
+    const ra = Number(a.dataset.key.split('-')[0]), rb = Number(b.dataset.key.split('-')[0]);
+    const rows = info.active.map(k => Number(k.split('-')[0]));
+    const front = Math.min(...rows);
+    const back = Math.max(...rows);
+    const lab = r => r === front ? '一番前' : r === back ? '一番後ろ' : (r - front <= back - r ? '前の方' : '後ろの方');
+    const top = Math.min(ra, rb), bot = Math.max(ra, rb);
+    say(ra !== rb ? 'のこり2席は……' + lab(top) + ' と ' + lab(bot) + '！' : 'のこり2席は……どちらも' + lab(ra) + '！');
+    grid.classList.add('focus');
+    a.classList.add('suspense');
+    b.classList.add('suspense');
+    drumroll(true, 0.14);
+    await wait(2600);
+    drumroll(false);
+    a.classList.remove('suspense');
+    b.classList.remove('suspense');
+    grid.classList.remove('focus');
+  }
+
+  /* ---------- どんでん返し（一度決まった2人が入れかわる？） ----------
+   * 席替えの結果そのものは変えない。
+   *   「本当に入れかわる」：最初は2人の名前をわざと逆の席に出しておき、イベントで正しい席にもどす
+   *   「元にもどる」      ：入れかわりそうに見せて、そのまま
+   * order: 発表する席の順番、usable: 前から何席までをイベントに使ってよいか
+   */
+  // できるだけ離れた2人を選ぶ（いちばん遠い組から順に並べ、上位3組の中からランダム。毎回同じにならないように）
+  function farPair(cand) {
+    const pos = e => e.dataset.key.split('-').map(Number);
+    const pairs = [];
+    for (let i = 0; i < cand.length; i++) {
+      for (let j = i + 1; j < cand.length; j++) {
+        const a = pos(cand[i]), b = pos(cand[j]);
+        pairs.push({ d: Math.hypot(a[0] - b[0], a[1] - b[1]), p: [cand[i], cand[j]] });
+      }
+    }
+    pairs.sort((x, y) => y.d - x.d);
+    const top = pairs.slice(0, Math.min(3, pairs.length));
+    return shuffle(top[Math.floor(Math.random() * top.length)].p.slice());
+  }
+  // 大どんでん返しで入れかわる人を選ぶ：5〜10人。なるべく席がばらけるように選び、
+  //   名前がずれる相手（となりの番の人）も、なるべく遠い席になる順番に並べる（毎回いちばん遠い、とはしない）
+  // 入れかわる人数：クラスの人数のおよそ4分の1（25%）を中心に、5〜10人から選ぶ
+  //   中心 = 人数×0.25（5〜10におさめる）。中心に近いほど出やすく（山の形）、どの人数も最低2%は出る
+  //   例：20人 → 5人37% 6人31% 7人18% 8人8% 9人4% 10人2%
+  //       30人 → 5人9% 6人17% 7人24% 8人24% 9人17% 10人9%
+  //       40人 → 5人2% 6人4% 7人8% 8人18% 9人31% 10人37%
+  function bigCount(N) {
+    const mu = Math.min(10, Math.max(5, N * 0.25));
+    const g = [5, 6, 7, 8, 9, 10].map(k => Math.exp(-((k - mu) ** 2) / (2 * 1.6 * 1.6)));
+    const s = g.reduce((a, b) => a + b, 0);
+    const p = g.map(v => 0.88 * v / s + 0.02);
+    let r = Math.random();
+    for (let i = 0; i < 6; i++) { r -= p[i]; if (r < 0) return 5 + i; }
+    return 10;
+  }
+  function bigPick(cand, N) {
+    const pos = e => e.dataset.key.split('-').map(Number);
+    const dist = (a, b) => { const p = pos(a), q = pos(b); return Math.hypot(p[0] - q[0], p[1] - q[1]); };
+    const want = Math.min(cand.length, bigCount(N || cand.length));
+    if (want < 5) return [];
+    // ばらけさせる：すでに選んだ席から遠い候補の上位3つのうち、どれかをランダムに
+    const pick = [cand[Math.floor(Math.random() * cand.length)]];
+    while (pick.length < want) {
+      const rest = cand.filter(e => !pick.includes(e))
+        .map(e => ({ e: e, d: Math.min(...pick.map(p => dist(e, p))) }))
+        .sort((a, b) => b.d - a.d);
+      const top = rest.slice(0, Math.min(3, rest.length));
+      pick.push(top[Math.floor(Math.random() * top.length)].e);
+    }
+    // 並べ方：何通りか試して、「となりの番どうしの距離」のいちばん短いところが長くなるものを選ぶ
+    let best = null, bestScore = -1;
+    for (let t = 0; t < 150; t++) {
+      const p = shuffle(pick.slice());
+      let mn = Infinity, sum = 0;
+      for (let k = 0; k < p.length; k++) { const d = dist(p[k], p[(k + 1) % p.length]); mn = Math.min(mn, d); sum += d; }
+      const score = mn * 10 + sum / p.length + Math.random();
+      if (score > bestScore) { bestScore = score; best = p; }
+    }
+    return best;
+  }
+
+  function planDonden(order, usable, map) {
+    const shown = Object.assign({}, map);
+    const events = [];
+    const lo = Math.max(0, Number(info.dondenMin) || 0);
+    const hi = Math.max(lo, Number(info.dondenMax) || 0);
+    let count = lo + Math.floor(Math.random() * (hi - lo + 1));
+    // イベントは、全体の半分以上の席が埋まってから。大どんでん返しは、3分の2以上が埋まってから
+    //   （at = その番号の席まで発表した直後。at+1 席が埋まっている）
+    const N = order.length;
+    const startAt = Math.max(2, Math.ceil(N / 2) - 1);
+    const bigStart = Math.max(startAt, Math.ceil(N * 2 / 3) - 1);
+    const slots = Math.max(0, usable - startAt);
+    count = Math.min(count, Math.floor(usable / 2), slots);
+    if (usable < 4 || count <= 0) return { shown: shown, events: events };
+    const used = new Set();
+    // 「本当に入れかわる」と「見せかけ」を半分ずつ（奇数のときの1回だけ、どちらかランダム）
+    const kinds = shuffle(Array.from({ length: count }, (_, k) =>
+      k < Math.floor(count / 2) ? true : k < Math.floor(count / 2) * 2 ? false : Math.random() < 0.5));
+    // イベントが起きるタイミング（i番目の席を発表した直後）を、ばらばらに選ぶ
+    let times = shuffle(Array.from({ length: slots }, (_, k) => k + startAt)).slice(0, count).sort((a, b) => a - b);
+    // 特別な「大どんでん返し」（フリーズ→ブラックアウト→たくさんの人が入れかわる）
+    //   先生が決めた確率（最大50%）で、入れかえチャンスの1つがこれになる
+    //   （発表ずみの人が多いほうが盛り上がるので、本当に入れかわるイベントのうち最後のもの。なければ最後のイベント）
+    let bigAt = -1;
+    if (Math.random() < Math.min(50, Number(info.bigRate ?? 30)) / 100 && bigStart < usable) {
+      // 3分の2より後にイベントがなければ、最後のイベントをその範囲のどこかへ動かす
+      if (times[times.length - 1] < bigStart) {
+        const free = [];
+        for (let t = bigStart; t < usable; t++) if (!times.includes(t)) free.push(t);
+        if (free.length) { times[times.length - 1] = free[Math.floor(Math.random() * free.length)]; times.sort((a, b) => a - b); }
+      }
+      bigAt = times.length - 1;
+      kinds.forEach((real, k) => { if (real && k < times.length && times[k] >= bigStart) bigAt = k; });
+      if (times[bigAt] < bigStart) bigAt = -1;
+    }
+    times.forEach((at, k) => {
+      const cand = order.slice(0, at + 1).filter(e => !used.has(e));   // その時点で発表ずみの席から2つ
+      if (k === bigAt && cand.length >= 5) {
+        // 5〜10人を、なるべく離れた席から選び、全員を1つずつずらした席に見せておく（イベントで、全員が正しい席にもどる）
+        const pick = bigPick(cand, order.length);
+        pick.forEach(e => used.add(e));
+        pick.forEach((e, i) => { shown[e.dataset.key] = map[pick[(i + 1) % pick.length].dataset.key]; });
+        events.push({ at: at, list: pick, real: true, big: true, pool: order.slice(0, at + 1) });
+        return;
+      }
+      if (cand.length < 2) return;
+      const pick = farPair(cand);
+      pick.forEach(e => used.add(e));
+      const real = kinds[k];
+      if (real) {
+        // 本当に入れかわる：最初は逆の名前を見せておく
+        const ka = pick[0].dataset.key, kb = pick[1].dataset.key;
+        shown[ka] = map[kb];
+        shown[kb] = map[ka];
+      }
+      events.push({ at: at, a: pick[0], b: pick[1], real: real });
+    });
+    return { shown: shown, events: events };
+  }
+
+  function cardAt(card, rect, x) {
+    card.style.transition = 'none';
+    card.style.left = rect.left + 'px'; card.style.top = rect.top + 'px';
+    card.style.width = rect.width + 'px'; card.style.height = rect.height + 'px';
+    card.innerHTML = '<div class="fno">' + esc(x.no) + '番</div><div class="fname" style="font-size:' +
+      Math.min(rect.height * 0.4, rect.width / Math.max(dn(x.id).length, 3)) + 'px">' + esc(dn(x.id)) + '</div>';
+    card.hidden = false;
+  }
+  // 浮き上がった位置（画面の外にはみ出さないように）
+  const lifted = r => {
+    const w = r.width * 1.4, h = r.height * 1.4;
+    return {
+      left: Math.min(Math.max(8, r.left - r.width * 0.2), innerWidth - w - 8),
+      top: Math.min(Math.max(8, r.top - r.height * 0.55), innerHeight - h - 8),
+      width: w, height: h,
+    };
+  };
+  const midway = (a, b) => ({ left: (a.left + b.left) / 2, top: (a.top + b.top) / 2, width: (a.width + b.width) / 2, height: (a.height + b.height) / 2 });
+  function whoosh() { noise(0.35, 0.3, 2500); riser(0.35); }
+  /* どんでん返し発生のときの音（4種類からランダム） */
+  // 1. キュイーン→ジャキーン（パチンコの激アツ予告風）
+  function sndKyuin() {
+    sfx('sawtooth', 220, 1760, 0, 1.1, 0.07);
+    sfxNoise(1.15, 0.5, 0.25, 'highpass', 3000);
+    [523, 659, 784, 1047].forEach(f => sfx('square', f, 0, 1.15, 0.9, 0.05));
+    [1568, 2093, 2637].forEach((f, i) => sfx('sine', f, 0, 1.25 + i * 0.08, 0.5, 0.08));
+  }
+  // 2. ピロピロピロ↑（リーチ音）
+  function sndReach() {
+    const n = [523, 659, 784, 1047];
+    for (let k = 0; k < 12; k++) sfx('square', n[k % 4] * (k >= 8 ? 2 : k >= 4 ? 1.5 : 1), 0, k * 0.09, 0.08, 0.06);
+    [784, 988, 1175, 1568].forEach(f => sfx('triangle', f, 0, 1.15, 0.8, 0.1));
+  }
+  // 3. キラキラ〜ン（チャンス音）
+  function sndKira() {
+    for (let k = 0; k < 10; k++) sfx('sine', 1800 + Math.random() * 1800, 0, k * 0.07, 0.35, 0.07);
+    [1047, 1319, 1568, 2093].forEach((f, i) => sfx('triangle', f, 0, 0.8 + i * 0.1, 1.1, 0.12));
+  }
+  // 4. ゴゴゴ…ドンッ！
+  function sndGogo() {
+    sfxNoise(0, 1.4, 0.5, 'lowpass', 160);
+    sfx('sine', 45, 40, 0, 1.4, 0.25);
+    sfx('sine', 120, 40, 1.4, 0.6, 0.7);
+    sfxNoise(1.4, 0.4, 0.4, 'lowpass', 400);
+    sfx('triangle', 196, 0, 1.42, 0.6, 0.15);
+  }
+  const alertSound = () => [sndKyuin, sndReach, sndKira, sndGogo][Math.floor(Math.random() * 4)]();
+  // ビリビリ（電気が走るような音）
+  function buzz(sec) {
+    sfx('sawtooth', 58, 0, 0, sec, 0.09);
+    sfx('square', 116, 0, 0, sec, 0.03);
+    for (let k = 0; k < sec * 14; k++) sfxNoise(Math.random() * sec, 0.03 + Math.random() * 0.06, 0.25, 'highpass', 1800);
+  }
+  // 画面がビリビリする（止まっている画面にノイズの線が走り、こまかくゆれる）
+  async function glitch(ms) {
+    const g = $('glitch'), m = document.querySelector('main') || document.body;
+    g.hidden = false;
+    buzz(ms / 1000);
+    const t0 = performance.now();
+    while (performance.now() - t0 < ms && !skip) {
+      const dx = (Math.random() - 0.5) * 2.2, dy = (Math.random() - 0.5) * 1.2;
+      m.style.transform = 'translate(' + dx + 'vw,' + dy + 'vh)';
+      m.style.filter = Math.random() < 0.35 ? 'contrast(1.6) saturate(2) hue-rotate(' + (Math.random() * 90 - 45) + 'deg)' : '';
+      g.innerHTML = Array.from({ length: 4 + Math.floor(Math.random() * 5) }, () =>
+        '<i style="top:' + (Math.random() * 100) + '%;height:' + (0.3 + Math.random() * 2.5) + 'vh;opacity:' + (0.25 + Math.random() * 0.6) + '"></i>').join('');
+      await sleep(40 + Math.random() * 50);
+    }
+    m.style.transform = ''; m.style.filter = '';
+    g.innerHTML = ''; g.hidden = true;
+  }
+  // ブツン（テレビの電源が切れる音）
+  function powerOff() {
+    sfx('sine', 120, 30, 0, 0.35, 0.6);
+    sfxNoise(0, 0.08, 0.35, 'lowpass', 900);
+  }
+  // キュイーン（光がたまる音）
+  function chargeUp(sec) {
+    sfx('sawtooth', 150, 2000, 0, sec, 0.06);
+    sfx('sine', 300, 4000, 0, sec, 0.05);
+  }
+  // ジャキーン！（大どんでん返し）
+  function premiumHit() {
+    sfxNoise(0, 0.8, 0.3, 'highpass', 2500);
+    [262, 330, 392, 523, 659, 784].forEach(f => sfx('square', f, 0, 0, 1.4, 0.035));
+    [1568, 2093, 2637, 3136].forEach((f, i) => sfx('sine', f, 0, 0.1 + i * 0.07, 0.6, 0.07));
+    sfx('sine', 90, 40, 0, 0.5, 0.6);
+  }
+  // ドクン…ドクン…（だんだん速く）
+  function heartbeat(sec) {
+    const a = audio(); if (!a) return;
+    let t = 0, gap = 0.75;
+    while (t < sec) {
+      [0, 0.16].forEach((d, i) => {
+        const s = a.currentTime + t + d;
+        const o = a.createOscillator(), g = a.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(i ? 55 : 65, s);
+        o.frequency.exponentialRampToValueAtTime(35, s + 0.15);
+        g.gain.setValueAtTime(0.0001, s);
+        g.gain.exponentialRampToValueAtTime(i ? 0.45 : 0.6, s + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, s + 0.18);
+        o.connect(g); g.connect(bus(a));
+        o.start(s); o.stop(s + 0.2);
+      });
+      t += gap;
+      gap = Math.max(0.32, gap * 0.85);
+    }
+  }
+  // ジャジャーン！
+  function jajan() {
+    noise(0.9, 0.35, 2000);
+    [[392, 0], [523, 0], [659, 0], [784, 0]].forEach(([f]) => tone(f, 0.18, 'sawtooth', 0.08, 0));
+    [523, 659, 784, 1047].forEach(f => tone(f, 1.2, 'triangle', 0.13, 0.22));
+  }
+  // ズコー（ずっこけ）
+  function zukko() {
+    const a = audio(); if (!a) return;
+    const t = a.currentTime;
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(700, t);
+    o.frequency.exponentialRampToValueAtTime(90, t + 0.7);
+    g.gain.setValueAtTime(0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.75);
+    o.connect(g); g.connect(bus(a));
+    o.start(t); o.stop(t + 0.8);
+    noise(0.25, 0.25, 300);
+  }
+  function bigText(text, cls) {
+    const b = $('ddBig');
+    b.className = cls; b.textContent = text; b.hidden = false;
+    b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
+  }
+  function whiteFlash() {
+    const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+  }
+  function quake() {
+    document.body.classList.remove('quake'); void document.body.offsetWidth; document.body.classList.add('quake');
+  }
+
+  /* ---------- 大どんでん返し（特別な演出） ----------
+   * ふつうの「どんでん返し発生！？」が始まる → 画面が止まって音が消える（フリーズ）
+   * → ブツン！と真っ暗（ブラックアウト）→ キュイーン、金色の光 → 「大どんでん返し！！」
+   * → 5〜10人が浮き上がり、まん中でぐるぐる入れかわって、正しい席に飛んでいく
+   * 本当の席は変えない：最初に1つずつずらした席に見せておいた名前を、正しい席にもどすだけ
+   */
+  // 丸いルーレット（5〜10人）。target の数字が上の▼のところで止まる
+  async function spinWheel(target) {
+    const nums = [5, 6, 7, 8, 9, 10];
+    const cols = ['#ffd740', '#ffab40', '#ff6e6e', '#f06292', '#9575cd', '#4fc3f7'];
+    const W = $('wheel');
+    const R = 100, seg = 360 / nums.length;
+    const pt = (deg, r) => { const a = (deg - 90) * Math.PI / 180; return (r * Math.cos(a)).toFixed(2) + ' ' + (r * Math.sin(a)).toFixed(2); };
+    let g = '';
+    nums.forEach((v, i) => {
+      const a0 = i * seg - seg / 2, a1 = a0 + seg;
+      g += '<path d="M0 0 L' + pt(a0, R) + ' A' + R + ' ' + R + ' 0 0 1 ' + pt(a1, R) + ' Z" fill="' + cols[i] + '" stroke="#333" stroke-width="1.5"/>';
+      g += '<text transform="rotate(' + (i * seg) + ') translate(0 -66)" text-anchor="middle" dominant-baseline="middle" ' +
+        'font-size="30" font-weight="900" fill="#fff" stroke="#333" stroke-width="5" paint-order="stroke">' + v + '</text>';
+    });
+    W.innerHTML = '<div class="wptr"></div><svg viewBox="-108 -108 216 216"><g id="wrot">' + g +
+      '<circle r="104" fill="none" stroke="#fff" stroke-width="5"/></g><circle r="14" fill="#fff" stroke="#333" stroke-width="3"/></svg>';
+    W.hidden = false;
+    const rot = W.querySelector('#wrot');
+    const idx = nums.indexOf(target);
+    // フェイント：
+    //   creep（20%）：となりの数字の、区切りぎりぎりで止まった……と思ったら、じわっと動いて本当の数字へ
+    //   burst（20%）：ちがう数字でぴたっと止まった……と思ったら、急にギュイーンと回って本当の数字でピタッ
+    const fr = Math.random();
+    const feint = fr < 0.2 ? 'creep' : fr < 0.4 ? 'burst' : '';
+    const base = 360 * (5 + Math.floor(Math.random() * 2)) + (360 - idx * seg);   // 本当の数字のまん中が▼に来る角度
+    const jitter = (Math.random() - 0.5) * seg * 0.6;            // 止まる位置を、区切りの中で少しばらつかせる
+    const total = feint === 'creep' ? base - seg * (0.22 + Math.random() * 0.12) : base + jitter;
+    let stop1 = base - seg * (0.58 + Math.random() * 0.1);       // creep で一度止まる角度（ひとつ手前の数字のはし）
+    if (feint === 'burst') {
+      // ちがう数字（2〜4つ手前）のまん中あたりで止めておき、そこから1回転以上いきおいよく回す
+      stop1 = base - 360 - seg * (2 + Math.floor(Math.random() * 3)) + (Math.random() - 0.5) * seg * 0.5;
+    }
+    let lastSeg = 0;
+    const spinTo = (from, to, T, ease) => new Promise(res => {
+      const t0 = performance.now();
+      const step = now => {
+        if (skip) return res();
+        const t = Math.min(1, (now - t0) / T);
+        const ang = from + (to - from) * ease(t);
+        rot.setAttribute('transform', 'rotate(' + ang.toFixed(2) + ')');
+        const s = Math.floor((ang + seg / 2) / seg);             // 区切りが▼を通るたびに「カチッ」
+        if (s !== lastSeg) { lastSeg = s; tone(1100, 0.03, 'square', 0.06); }
+        if (t < 1) requestAnimationFrame(step); else res();
+      };
+      requestAnimationFrame(step);
+    });
+    drumroll(true, 0.06);
+    const easeOut = t => 1 - Math.pow(1 - t, 4);                 // 最初は速く、最後はゆっくり
+    if (!feint) {
+      await spinTo(0, total, 5200, easeOut);
+    } else if (feint === 'burst') {
+      await spinTo(0, stop1, 5000, easeOut);
+      drumroll(false);
+      if (skip) return;
+      await wait(1300);                                           // 「……止まった。○人か」
+      if (skip) return;
+      whoosh();
+      await spinTo(stop1, total, 1000, t => 1 - Math.pow(1 - t, 3));   // ギュイーン！ → ピタッ
+      tone(990, 0.2, 'triangle', 0.18);
+    } else {
+      await spinTo(0, stop1, 5200, easeOut);
+      drumroll(false);
+      if (skip) return;
+      await wait(1100);                                           // 「……止まった？」
+      if (skip) return;
+      tone(220, 0.15, 'triangle', 0.12);
+      await spinTo(stop1, total, 1300, t => t * t * (3 - 2 * t)); // じわっ……カチッ！
+    }
+    drumroll(false);
+    if (skip) return;
+    // 止まった数字を光らせる
+    const paths = rot.querySelectorAll('path');
+    paths.forEach((p, i) => { if (i !== idx) p.setAttribute('opacity', '0.35'); });
+    await wait(900);
+  }
+
+  async function bigDonden(ev, shown, map, prelude) {
+    const els = ev.list, n = els.length, keys = els.map(e => e.dataset.key);
+    const bo = $('blackout');
+    let cards = [];
+    const end = () => {
+      document.body.classList.remove('freeze');
+      $('ddAlert').hidden = true; $('ddBig').hidden = true; $('wheel').hidden = true;
+      bo.hidden = true; bo.className = '';
+      cards.forEach(c => c.remove()); cards = [];
+      els.forEach(e => e.classList.remove('rainbow', 'moved'));
+      grid.querySelectorAll('.roulette').forEach(e => e.classList.remove('roulette'));
+      $('fly').hidden = true;
+      grid.classList.remove('focus');
+    };
+
+    // ① いつもどおり、次の人の発表が始まる……（何も起きないふり）
+    if (prelude) await prelude();
+    if (skip) return end();
+
+    // ② いきなりフリーズ（画面が止まり、音もプツッと消える）
+    cutAll();
+    document.body.classList.add('freeze');
+    await wait(1400);
+    if (skip) return end();
+    // 止まった画面が、ビリビリ……（ノイズが走って、こまかくゆれる）→ 一瞬おさまって → もう一度ビリビリ
+    await glitch(1700);
+    if (skip) return end();
+    await wait(400);
+    if (skip) return end();
+    await glitch(1500);
+    if (skip) return end();
+
+    // ③ ブツン！ → 真っ暗（「あれ？ なに？」）
+    powerOff();
+    $('banner').hidden = true;
+    // 真っ暗になったところで、ボタンを「演出中」の状態にもどす（完了のあとのときは、ここまでオレンジのまま）
+    $('start').disabled = true;
+    $('printBtns').style.display = 'none';
+    $('skipBtn').style.display = '';
+    $('fly').hidden = true;
+    document.body.classList.remove('freeze');
+    bo.hidden = false;
+    bo.className = 'off';
+    await wait(1300);
+    if (skip) return end();
+    // 真っ暗な中で、ドクン……ドクン……（だんだん速く）
+    heartbeat(3.2);
+    await wait(3400);
+    if (skip) return end();
+
+    // ④ キュイーン……と光がたまって、金色にはじける
+    bo.className = 'charge';
+    chargeUp(1.4);
+    await wait(1400);
+    if (skip) return end();
+    bo.className = 'burst';
+    premiumHit();
+    bigText('大どんでん返し！！', 'premium');
+    $('ddBig').insertAdjacentHTML('beforeend', '<div class="ddSub">発表ずみの 5〜10人 の席が、いっせいに入れかわる！</div>');
+    say('🌈 大どんでん返し！！');
+    await wait(2800);
+    bo.hidden = true; bo.className = '';
+    $('ddBig').hidden = true;
+    if (skip) return end();
+
+    // ⑤-1 何人入れかわる？ 5〜10の数字が書かれた丸いルーレットが回って、だんだんゆっくり止まる
+    grid.classList.add('focus');
+    say('大どんでん返しされるのは……何人！？');
+    if (!skip) await spinWheel(n);
+    if (skip) return end();
+    $('wheel').hidden = true;
+    bigText(n + '人！！', 'count');
+    tone(660, 0.15, 'triangle', 0.2); tone(990, 0.4, 'triangle', 0.18, 0.12);
+    say(n + '人が、入れかわる！！');
+    await wait(1500);
+    $('ddBig').hidden = true;
+    $('wheel').hidden = true;
+    if (skip) return end();
+
+    // ⑤-2 だれが入れかわる？ 発表ずみの席の上で、n個の光がいっせいにチカチカ動き回り、
+    //      だんだんゆっくりになって……止まった n席が、入れかわる人たち
+    const pool = (ev.pool || els).filter(e => e.querySelector('.name'));
+    say('入れかわる ' + n + '人は……だれだ！？');
+    drumroll(true, 0.1);
+    await wait(700);
+    {
+      // 光の並び：本当の n人のうち何人かを混ぜた「おしい」並び
+      const nearSet = () => {
+        const keep = els.filter(() => Math.random() < 0.5).slice(0, n - 1);   // 少なくとも1人はちがう人
+        return keep.concat(shuffle(pool.filter(e => !keep.includes(e) && !els.includes(e)))).slice(0, n);
+      };
+      const show = on => pool.forEach(e => e.classList.toggle('roulette', on.includes(e)));
+      const steps = 34 + Math.floor(Math.random() * 6);
+      let gap = 70;
+      // フェイント（pool に余裕があるときだけ）：
+      //   slow（25%）：ちがう並びでいったん止まる → 「……まだ動く！？」→ ゆっくり何回か動いて、本当の n人で止まる
+      //   jump（20%）：ちがう並びで止まる → 間をおいて、急にパッ！と本当の n人に切りかわる
+      const fr2 = Math.random();
+      const feint = pool.length > n + 2 ? (fr2 < 0.25 ? 'slow' : fr2 < 0.45 ? 'jump' : '') : '';
+      for (let h = 0; h < steps && !skip; h++) {
+        const last = h === steps - 1;
+        // 最後の数回は、本当の n人のうち何人かを混ぜて「おしい！」感を出す
+        const on = last && !feint ? els : h >= steps - 5 || last ? nearSet() : shuffle(pool).slice(0, n);
+        show(on);
+        tone(850 + Math.random() * 200, 0.04, 'square', 0.05);
+        await wait(gap);
+        if (h > steps - 12) gap *= 1.22;   // 最後の12回で、だんだんゆっくり
+      }
+      if (feint === 'jump' && !skip) {
+        drumroll(false);
+        tone(523, 0.12, 'triangle', 0.15);
+        say('この ' + n + '人に決定……？');
+        await wait(1600);
+        if (!skip) {
+          show(els);                       // パッ！
+          whiteFlash();
+          tone(1320, 0.08, 'square', 0.1); tone(1760, 0.2, 'triangle', 0.15, 0.06);
+          say('……と見せかけて、パッ！！');
+          await wait(500);
+        }
+      } else if (feint && !skip) {
+        drumroll(false);
+        tone(523, 0.12, 'triangle', 0.15);
+        say('この ' + n + '人……？');
+        await wait(1300);
+        if (!skip) {
+          say('……まだ動く！？');
+          drumroll(true, 0.12);
+          const more = 3 + Math.floor(Math.random() * 3);
+          gap = Math.max(gap, 420);
+          for (let h = 0; h < more && !skip; h++) {
+            show(h === more - 1 ? els : nearSet());
+            tone(900 + h * 60, 0.05, 'square', 0.06);
+            await wait(gap);
+            gap *= 1.15;
+          }
+        }
+      }
+    }
+    drumroll(false);
+    if (skip) { pool.forEach(e => e.classList.remove('roulette')); return end(); }
+    // 止まった！ …一瞬の間をおいて、いっせいに虹色に
+    await wait(700);
+    pool.forEach(e => e.classList.remove('roulette'));
+    els.forEach(e => e.classList.add('rainbow'));
+    whiteFlash();
+    tone(523, 0.15, 'triangle', 0.2); tone(784, 0.15, 'triangle', 0.2, 0.08); tone(1047, 0.45, 'triangle', 0.2, 0.16);
+    say('この ' + n + '人が……ぜんぶ入れかわる！！');
+    await wait(1800);
+    if (skip) return end();
+
+    // ⑥ 名前が浮き上がって、まん中に集まる
+    const rects = els.map(e => e.getBoundingClientRect());
+    cards = els.map((e, i) => {
+      const c = document.createElement('div');
+      c.className = 'evx';
+      document.body.appendChild(c);
+      cardAt(c, rects[i], shown[keys[i]]);
+      setName(e, '', '');
+      return c;
+    });
+    riser(0.6);
+    await Promise.all(cards.map((c, i) => moveCard(c, lifted(rects[i]), 450)));
+    heartbeat(1.6);
+    await wait(1600);
+    if (skip) return end();
+    // まん中に、輪になって並ぶ
+    const R = Math.min(innerWidth, innerHeight) * (n > 6 ? 0.32 : 0.28);
+    const circ = 2 * Math.PI * Math.sqrt(((R * 1.3) ** 2 + R ** 2) / 2);   // 輪のまわりの長さ（だいたい）
+    const k0 = Math.min(1.1, circ / (n * 1.2) / Math.min(...rects.map(r => r.width)));
+    const w = Math.min(...rects.map(r => r.width)) * k0, h = Math.min(...rects.map(r => r.height)) * Math.max(k0, 0.8);
+    const slot = j => ({
+      left: innerWidth / 2 + R * 1.3 * Math.cos(2 * Math.PI * j / n - Math.PI / 2) - w / 2,
+      top: innerHeight / 2 + R * Math.sin(2 * Math.PI * j / n - Math.PI / 2) - h / 2,
+      width: w, height: h,
+    });
+    whoosh();
+    await Promise.all(cards.map((c, i) => moveCard(c, slot(i), 500)));
+    if (skip) return end();
+    // ぐるぐる回る（だんだん速く）
+    for (let step = 1; step <= n + 2 && !skip; step++) {
+      tone(500 + step * 60, 0.1, 'square', 0.06);
+      await Promise.all(cards.map((c, i) => moveCard(c, slot(i + step), Math.max(110, 330 - step * 30))));
+    }
+    if (skip) return end();
+    // ⑦ 正しい席へ、いっせいに飛んでいく（カード i の名前の人の本当の席は els[i+1]）
+    whoosh();
+    await Promise.all(cards.map((c, i) => moveCard(c, rects[(i + 1) % n], 450)));
+    whiteFlash();
+    quake();
+    jajan();
+    keys.forEach((k, i) => {
+      shown[k] = map[k];
+      setName(els[i], map[k].no, dn(map[k].id));
+    });
+    cards.forEach(c => c.remove()); cards = [];
+    els.forEach(e => { e.classList.remove('pop', 'rainbow'); void e.offsetWidth; e.classList.add('pop', 'moved'); });
+    bigText(n + '人 大入れかえ！！', 'real');
+    say(n + '人が入れかわった！！');
+    await wait(1400);
+    if (skip) return end();
+    // ⑧ 大きな文字を消して、入れかわった人たちの新しい席をじっくり見せる
+    $('ddBig').hidden = true;
+    say('入れかわった ' + n + '人の、新しい席はここ！');
+    tone(660, 0.2, 'triangle', 0.15);
+    await wait(4000);
+    end();
+  }
+
+  async function donden(ev, shown, map, prelude) {
+    inEvent = true;
+    try {
+      return await (ev.big ? bigDonden(ev, shown, map, prelude) : dondenOne(ev, shown, map));
+    } finally {
+      inEvent = false;
+    }
+  }
+  async function dondenOne(ev, shown, map) {
+    const A = ev.a, B = ev.b;
+    const ka = A.dataset.key, kb = B.dataset.key;
+    const c1 = $('ev1'), c2 = $('ev2');
+    const end = () => { $('ddAlert').hidden = true; $('ddBig').hidden = true; grid.classList.remove('focus'); };
+    drumroll(false);
+
+    // ① 警報：「⚠ どんでん返し発生！？」（画面が赤く点滅・ゆれる・ウーウー）
+    $('msg').classList.add('big');
+    say('⚡ 入れかえチャンス！？');
+    $('ddAlert').hidden = false;
+    quake();
+    alertSound();
+    await wait(2000);
+    $('ddAlert').hidden = true;
+    if (skip) return end();
+
+    // ② 決まったはずの2人が赤く光る
+    grid.classList.add('focus');
+    A.classList.add('alarm'); B.classList.add('alarm');
+    say('……この2人が……！？');
+    tone(160, 0.6, 'sawtooth', 0.12);
+    await wait(1000);
+    if (skip) return end();
+
+    // ③ 名前が浮き上がる（ドクン…ドクン…）
+    const ra = A.getBoundingClientRect(), rb = B.getBoundingClientRect();
+    cardAt(c1, ra, shown[ka]);
+    cardAt(c2, rb, shown[kb]);
+    c1.classList.add('glowing'); c2.classList.add('glowing');
+    setName(A, '', ''); setName(B, '', '');
+    say('ま、まさか……一度決まったのに！？');
+    riser(0.5);
+    await Promise.all([moveCard(c1, lifted(ra), 450), moveCard(c2, lifted(rb), 450)]);
+    heartbeat(2.6);
+    await wait(2600);                      // この「間」が大事
+    if (skip) return end();
+
+    // ④ 動きのパターン。最初の動きと「入れかわった！！」「やっぱり、そのまま！」までは、いつも同じ見え方。
+    //   そのあと「……ちょっと待った！！」が来ることがあり、さらにそこから変わるかどうかも半々（フェイントのフェイント）
+    //   どちらの結果でも：そのまま終わる 70%／ちょっと待った→ひっくり返る 15%／ちょっと待った→やっぱり変わらない 15%
+    const r = Math.random();
+    const kind = r < 0.70 ? 'plain' : r < 0.85 ? 'twist' : 'fakeTwist';
+    let atA = shown[ka], atB = shown[kb];    // 今、Aの席・Bの席に見えている人
+    const showNames = () => {
+      setName(A, atA.no, dn(atA.id));
+      setName(B, atB.no, dn(atB.id));
+      c1.hidden = c2.hidden = true;
+    };
+    const finishSwap = () => {
+      whiteFlash();
+      quake();
+      jajan();
+      showNames();
+      [A, B].forEach(e => { e.classList.remove('pop', 'alarm'); void e.offsetWidth; e.classList.add('pop'); });
+      bigText('入れかわった！！', 'real');
+      say('入れかわった！！');
+    };
+    const finishStay = (text) => {
+      zukko();
+      showNames();
+      A.classList.remove('alarm'); B.classList.remove('alarm');
+      bigText(text || 'やっぱり、そのまま！', 'fake');
+      say('……' + (text || 'やっぱり、そのまま！'));
+    };
+    // 2枚のカードが、おたがいの席へ向かって途中で止まり、ぐらっとゆれる
+    const stopMidway = async (fromA, fromB) => {
+      whoosh();
+      await Promise.all([moveCard(c1, midway(fromA, rb), 380), moveCard(c2, midway(fromB, ra), 380)]);
+      if (skip) return;
+      await Promise.all([wobble(c1), wobble(c2)]);
+    };
+    // 最初の動き：「ひっくり返る」ときは、結果と反対の動きを、ふつうどおり最後まで見せる
+    const looksSwap = kind === 'twist' ? !ev.real : ev.real;
+    if (looksSwap) {
+      whoosh();
+      await Promise.all([moveCard(c1, rb, 300), moveCard(c2, ra, 300)]);
+      [atA, atB] = [atB, atA];
+      finishSwap();
+    } else {
+      await stopMidway(lifted(ra), lifted(rb));
+      if (skip) return end();
+      await Promise.all([moveCard(c1, ra, 450), moveCard(c2, rb, 450)]);
+      finishStay();
+    }
+    if (kind !== 'plain') {
+      // ふつうのときと同じだけ待ってから……画面のまん中に「ちょっと待った！！」
+      await wait(1300);
+      if (skip) return end();
+      quake();
+      cymbal();
+      bigText('ちょっと待った！！', 'wait');
+      say('……ちょっと待った！！');
+      A.classList.add('alarm'); B.classList.add('alarm');
+      await wait(1300);
+      if (skip) return end();
+      $('ddBig').hidden = true;
+      cardAt(c1, ra, atA);
+      cardAt(c2, rb, atB);
+      c1.hidden = c2.hidden = false;
+      setName(A, '', ''); setName(B, '', '');
+      say('……ま、まさか……！？');
+      riser(0.5);
+      await Promise.all([moveCard(c1, lifted(ra), 400), moveCard(c2, lifted(rb), 400)]);
+      heartbeat(2.2);
+      await wait(2300);
+      if (skip) return end();
+      // ここも、どちらになるかは最後まで分からない（途中まで同じ動き）
+      await stopMidway(lifted(ra), lifted(rb));
+      if (skip) return end();
+      await wait(350);
+      if (kind === 'twist') {
+        whoosh();
+        await Promise.all([moveCard(c1, rb, 260), moveCard(c2, ra, 260)]);
+        [atA, atB] = [atB, atA];
+        if (ev.real) finishSwap(); else finishStay();
+      } else {
+        // フェイントのフェイント：やっぱり変わらない
+        await Promise.all([moveCard(c1, ra, 420), moveCard(c2, rb, 420)]);
+        finishStay('やっぱり、このまま！');
+      }
+    }
+    shown[ka] = map[ka];
+    shown[kb] = map[kb];
+    await wait(1700);
+    c1.classList.remove('glowing'); c2.classList.remove('glowing');
+    end();
+  }
+
+  function finishAll(map, els, done) {
+    els.forEach(e => {
+      if (!done.has(e)) { revealSeat(e, map); done.add(e); return; }
+      // 入れかえイベントの途中でとばしたときも、正しい名前にもどす
+      const x = map[e.dataset.key];
+      const nm = e.querySelector('.name');
+      if (x && (!nm || nm.textContent !== dn(x.id))) setName(e, x.no, dn(x.id));
+    });
+    ['ev1', 'ev2', 'ddAlert', 'ddBig', 'blackout', 'wheel'].forEach(id => ($(id).hidden = true));
+    document.querySelectorAll('.evx').forEach(c => c.remove());
+    grid.querySelectorAll('.rainbow, .moved, .roulette').forEach(e => e.classList.remove('rainbow', 'moved', 'roulette'));
+    document.body.classList.remove('freeze');
+    grid.classList.remove('focus');
+    grid.querySelectorAll('.alarm').forEach(e => e.classList.remove('alarm'));
+  }
+
+  // かかった時間のカウント（②テンポよく・③一人ずつのときだけ）
+  let clockT0 = 0, clockTimer = null;
+  function clockText(ms) {   // 秒は整数だけ（例：⏱ 26秒、⏱ 1分05秒）
+    const t = Math.floor(ms / 1000), m = Math.floor(t / 60), s = t % 60;
+    return '⏱ ' + (m ? m + '分' + String(s).padStart(2, '0') : s) + '秒';
+  }
+  function startClock(on) {
+    clearInterval(clockTimer); clockTimer = null;
+    $('elapsed').hidden = !on;
+    if (!on) return;
+    clockT0 = Date.now();
+    $('elapsed').textContent = clockText(0);
+    clockTimer = setInterval(() => { $('elapsed').textContent = clockText(Date.now() - clockT0); }, 250);
+  }
+  function stopClock(keep) {
+    if (!clockTimer) return;
+    clearInterval(clockTimer); clockTimer = null;
+    if (keep) $('elapsed').textContent = clockText(Date.now() - clockT0) + 'で決定';
+    else $('elapsed').hidden = true;
+  }
+
+  $('start').onclick = async () => {
+    if (busy) return;
+    busy = true;
+    $('start').disabled = true;
+    $('room').disabled = true;
+    $('cls').disabled = true;
+    audio(); // ボタンを押した瞬間に音の準備（ブラウザの決まり）
+    startClock(revealMode !== '1');
+    cells = null;
+    draw();
+    say('');
+    skip = false;
+    skipP = new Promise(r => (skipResolve = r));
+
+    // 裏で席を決めはじめる
+    // 通信がもどってこないときに、ずっと「シャッフル中」のままにならないよう、60秒で打ち切る
+    const server = Promise.race([
+      new Promise((res, rej) =>
+        google.script.run.withSuccessHandler(res).withFailureHandler(rej).bShuffle(info.classId, prefsArr(), demoEnd)),
+      sleep(60000).then(() => { throw new Error('TIMEOUT'); }),
+    ]);
+    server.catch(() => {});
+    // 8秒たっても決まらないときは、待っていることを知らせる
+    const slowMsg = setTimeout(() => {
+      if (busy && !cells) say('席を決めています…（条件が多いので、少し時間がかかっています）');
+    }, 8000);
+    server.then(() => clearTimeout(slowMsg), () => clearTimeout(slowMsg));
+
+    let spin = null;
+    try {
+      const pin = pins();
+      const seatEls = [...grid.querySelectorAll('.seat:not(.empty):not(.aisle)')].filter(e => !pin[e.dataset.key]);
+      let data;
+
+      if (revealMode === '1') {
+        // ① パッと結果を出す（カウントダウンはなし。短めのシャッフルを見せてから、一気に出す）
+        say('シャッフル中…');
+        seatEls.forEach(e => e.classList.add('spin'));
+        const names = info.students.map(s => dn(s.id));
+        spin = setInterval(() => {
+          seatEls.forEach(e => setName(e, '', names[Math.floor(Math.random() * names.length)]));
+        }, 80);
+        drumroll(true, 0.1);
+        [data] = await Promise.all([server, sleep(1600)]);
+        clearInterval(spin); spin = null;
+        drumroll(false);
+        seatEls.forEach(e => { e.classList.remove('spin'); setName(e, '', '？'); });
+      } else {
+        // カウントダウン 3・2・1
+        const cnt = $('count');
+        cnt.hidden = false;
+        for (const n of ['3', '2', '1']) {
+          cnt.innerHTML = '<span>' + n + '</span>';
+          beep(n === '1' ? 880 : 660);
+          await sleep(900);
+        }
+        cnt.hidden = true;
+        // シャッフル（名前がくるくる・机がガタガタ・ドラムロール）
+        say('シャッフル中…');
+        seatEls.forEach(e => e.classList.add('spin'));
+        const names = info.students.map(s => dn(s.id));
+        spin = setInterval(() => {
+          seatEls.forEach(e => setName(e, '', names[Math.floor(Math.random() * names.length)]));
+        }, 80);
+        drumroll(true, 0.12);
+        [data] = await Promise.all([server, sleep(revealMode === '3' ? 1800 : 2800)]);
+        clearInterval(spin); spin = null;
+        drumroll(false);
+        seatEls.forEach(e => { e.classList.remove('spin'); setName(e, '', '？'); });
+        await sleep(300);
+      }
+
+      cells = data.cells;
+      rollFakeAuto();
+      orderTitle = false;
+      $('time').textContent = data.time;
+      const map = {};
+      cells.forEach(x => (map[seatKey(x.r, x.c)] = x));
+      const done = new Set();
+      let endBig = null;   // 「席替え完了！」のあとにフリーズして始まる大どんでん返し（{ ev, shown }）
+
+      if (revealMode === '1') {
+        // ① ぜんぶ一度に
+        seatEls.forEach(e => { revealSeat(e, map); done.add(e); });
+        cymbal();
+      } else if (revealMode === '2') {
+        // ② テンポよく → 最後の5人は1人ずつじらして（入れかえチャンスなどのイベントは出さない）
+        say('発表！');
+        $('skipBtn').style.display = '';
+        drumroll(true, 0.05);
+        const arr = arrangeOrder(seatEls, map);
+        const order = arr.order;
+        const n = order.length;
+        const LAST = Math.min(5, n);
+        // 大どんでん返し（②でも出す設定のとき）：最後の5人前・4人前・3人前・最後の2人のどこかで、画面がフリーズして始まる
+        //   それより前に発表した席から5〜10人をなるべく離れた席から選び、1つずつずらした名前を見せておく（イベントで、全員が正しい席にもどる）
+        let shown2 = map, big2 = null;
+        if (demoEnd ? n >= 9 : n >= 9 && Math.random() < Math.min(50, Number(info.bigRate2) || 0) / 100) {
+          // n は「席替え完了！」のあと（いったん終わったと見せて、フリーズ）
+          const slots = [n - 5, n - 4, n - 3].filter(i => i >= 6);
+          if (arr.special) slots.push(n - 2);
+          slots.push(n);
+          // 出るタイミングの割合：5人前 10%・4人前 15%・3人前 18%・最後の2人 22%・完了のあと 35%
+          //（使えないタイミングがあるときは、残りの中で同じ比率になる）
+          const W = { 5: 10, 4: 15, 3: 18, 2: 22, 0: 35 };
+          const wts = slots.map(s => W[n - s] || 0);
+          let rr = Math.random() * wts.reduce((p, q) => p + q, 0), at = slots[slots.length - 1];
+          for (let k = 0; k < slots.length; k++) { rr -= wts[k]; if (rr < 0) { at = slots[k]; break; } }
+          if (demoEnd) at = n;
+          // 完了のあとのときは、最後の2席（ちがう演出で出る席）以外の全員から選ぶ
+          const pick = bigPick(order.slice(0, at === n ? n - (arr.special ? 2 : 0) : at), n);
+          if (pick.length >= 5) {
+            shown2 = Object.assign({}, map);
+            pick.forEach((e, k) => { shown2[e.dataset.key] = map[pick[(k + 1) % pick.length].dataset.key]; });
+            const ev2 = { big: true, list: pick, real: true, pool: order.slice(0, at === n ? n : at) };
+            if (at === n) endBig = { ev: ev2, shown: shown2 };
+            else big2 = { at: at, ev: ev2 };
+          }
+        }
+        const runBig2 = async i => {
+          if (!big2 || big2.at !== i || skip) return;
+          const left = n - i;
+          const pre = left >= 3
+            ? async () => {
+              const x = map[order[i].dataset.key];
+              say('のこり' + left + '席……' + x.no + '番　' + dn(x.id) + ' さんは、どこに……？');
+              popFly(x);
+              await wait(300);
+            }
+            : async () => { drumroll(true, 0.1); await wait(900); };
+          drumroll(false);
+          await donden(big2.ev, shown2, map, pre);
+          $('fly').hidden = true;
+          $('msg').classList.add('big');
+        };
+        for (let i = 0; i < n - LAST && !skip; i++) {
+          revealSeat(order[i], shown2); done.add(order[i]);
+          popSound();
+          await wait(300);   // 全部同じペースで、テンポよく
+        }
+        for (let i = n - LAST; i < n && !skip; i++) {
+          const left = n - i;
+          await runBig2(i);
+          if (skip) break;
+          if (left === 2 && arr.special) {
+            await showFrontBack(order[n - 2], order[n - 1]);
+            if (skip) break;
+            await finalPair(order[n - 2], order[n - 1], map, done);
+            break;
+          }
+          if (skip) break;
+          if (left >= 3) {
+            // 残りの席のどこに行くか、カードが迷いながら決まる（のこり5人〜3人）
+            const e3 = order[i];
+            await hesitate(e3, map[e3.dataset.key], order.slice(i));
+            if (skip) break;
+            revealSeat(e3, shown2); done.add(e3);
+            e3.classList.add('suspense');
+            cymbal();
+            await wait(900);
+            e3.classList.remove('suspense');
+            continue;
+          }
+          $('msg').classList.add('big');
+          say(left === 1 ? '最後の1席は……' : 'のこり ' + left + ' 席……');
+          const e = order[i];
+          grid.classList.add('focus');
+          e.classList.add('suspense');
+          drumroll(true, 0.15);
+          riser(left === 1 ? 2.6 : 1.7);
+          await wait(left === 1 ? 2700 : 1800);
+          drumroll(false);
+          e.classList.remove('suspense');
+          grid.classList.remove('focus');
+          revealSeat(e, map); done.add(e);
+          cymbal();
+          await wait(left === 1 ? 500 : 800);
+        }
+      } else {
+        // ③ 一人ずつ（ランダムな順に、名前のカードが席へ飛んでいく。最後の2人は一番前と一番後ろ）
+        $('skipBtn').style.display = '';
+        $('msg').classList.add('big');
+        const arr = arrangeOrder(seatEls, map);
+        const plan = planDonden(arr.order, arr.order.length - (arr.special ? 2 : 0), map);
+        {
+          const bi = plan.events.findIndex(v => v.big);
+          if (bi >= 0 && (demoEnd || Math.random() < 0.35)) {   // ③では、大どんでん返しの35%が「完了のあと」
+            const ev = plan.events.splice(bi, 1)[0];
+            ev.pool = arr.order.slice();
+            endBig = { ev: ev, shown: plan.shown };
+          } else if (demoEnd) {
+            // ためし見：大どんでん返しの予定がなかったときは、ほかのイベントで使わない席から選んで作る
+            const used = new Set();
+            plan.events.forEach(v => (v.list || [v.a, v.b]).forEach(e => used.add(e)));
+            const lastTwo = arr.special ? arr.order.slice(-2) : [];
+            const pick = bigPick(arr.order.filter(e => !used.has(e) && !lastTwo.includes(e)), arr.order.length);
+            if (pick.length >= 5) {
+              pick.forEach((e, k) => { plan.shown[e.dataset.key] = map[pick[(k + 1) % pick.length].dataset.key]; });
+              endBig = { ev: { big: true, list: pick, real: true, pool: arr.order.slice() }, shown: plan.shown };
+            }
+          }
+        }
+        const list = arr.order.map(e => plan.shown[e.dataset.key]).filter(Boolean);
+        for (let i = 0; i < list.length && !skip; i++) {
+          const x = list[i];
+          const e = arr.order[i];
+          if (i === list.length - 2 && arr.special) {
+            await showFrontBack(arr.order[list.length - 2], arr.order[list.length - 1]);
+            if (skip) break;
+            await finalPair(arr.order[list.length - 2], arr.order[list.length - 1], map, done);
+            break;
+          }
+          say(x.no + '番　' + dn(x.id) + ' さんの席は……（' + (i + 1) + '／' + list.length + '）');
+          // まだ発表していない、ほかの席（フェイント用）
+          const decoys = arr.order.filter(el => el !== e && !done.has(el));
+          await flyCards([{ el: e, x: x }], { decoys: decoys });
+          if (skip) break;
+          revealSeat(e, plan.shown); done.add(e);
+          e.classList.add('suspense');
+          tone(880, 0.25, 'triangle', 0.18);
+          popSound();
+          await wait(500);
+          e.classList.remove('suspense');
+          for (const ev of plan.events.filter(v => v.at === i)) {
+            if (skip) break;
+            // 大どんでん返しの前は、次の人のカードがいつもどおり出てくる（その途中でフリーズ）
+            const ni = i + 1;
+            const pre = ni < list.length && !(ni === list.length - 2 && arr.special)
+              ? async () => {
+                say(list[ni].no + '番　' + dn(list[ni].id) + ' さんの席は……（' + (ni + 1) + '／' + list.length + '）');
+                popFly(list[ni]);
+                await wait(300);
+              }
+              : async () => { drumroll(true, 0.1); await wait(900); };
+            await donden(ev, plan.shown, map, pre);
+            $('msg').classList.add('big');
+          }
+        }
+        $('fly').hidden = true;
+        $('fly2').hidden = true;
+      }
+
+      // とばしたときは、残りをぜんぶ出す
+      drumroll(false);
+      grid.classList.remove('focus');
+      grid.querySelectorAll('.suspense').forEach(e => e.classList.remove('suspense'));
+      // 完了のあとの大どんでん返しがあるときは、ずらした名前のまま「完了」に見せる（とばしたときは、正しい名前で終わる）
+      if (skip) endBig = null;
+      finishAll(endBig ? endBig.shown : map, seatEls, done);
+      $('skipBtn').style.display = 'none';
+
+      // 完成！
+      const showDone = (title) => {
+        $('msg').classList.remove('big');
+        say(title);
+        fanfare();
+        confetti();
+        // ②③のときは、かかった時間を下に小さく出す
+        const el = $('elapsed');
+        const took = !el.hidden && /で決定$/.test(el.textContent) ? el.textContent.replace(/^⏱\s*/, '').replace(/で決定$/, '') : '';
+        $('banner').innerHTML = '🎉 ' + title + ' 🎉' + (took ? '<div class="bsub">⏱ かかった時間：' + took + '</div>' : '');
+        $('banner').hidden = false;
+        const tk = Symbol();
+        $('banner').tk = tk;
+        setTimeout(() => { if ($('banner').tk === tk) $('banner').hidden = true; }, 4500);
+      };
+      if (!endBig) {
+        stopClock(true);
+        showDone('席替え完了！');
+      } else {
+        // いったん完了……と見せかけて、フリーズ！
+        $('elapsed').textContent = clockText(Date.now() - clockT0) + 'で決定';
+        showDone('席替え完了！');
+        $('banner').tk = null;   // 自動で消さない（ブラックアウトのときに消す）
+        // ふつうに終わったときと同じ見た目にする（スタートボタンをオレンジにもどす・印刷ボタンを出す）
+        // ※ 見た目だけ。まだ演出中なので、押しても何も起きない
+        $('start').disabled = false;
+        $('printBtns').style.display = '';
+        await sleep(2600);
+        // ボタンはフリーズ中もそのまま（真っ暗になったときに元にもどす）
+        if (!skip) {
+          await donden(endBig.ev, endBig.shown, map, async () => {});
+        }
+        $('skipBtn').style.display = 'none';
+        if (skip) finishAll(map, seatEls, done);
+        $('banner').hidden = true;
+        stopClock(true);
+        showDone('今度こそ、席替え完了！');
+      }
+    } catch (err) {
+      if (spin) clearInterval(spin);
+      drumroll(false);
+      $('count').hidden = true;
+      $('fly').hidden = true;
+      $('fly2').hidden = true;
+      $('skipBtn').style.display = 'none';
+      grid.classList.remove('focus');
+      $('msg').classList.remove('big');
+      cells = null;
+      draw();
+      const m = String((err && err.message) || err);
+      const p = m.indexOf('PUBLIC:');
+      say(p >= 0 ? m.slice(p + 7)
+        : /TIMEOUT/.test(m) ? '通信に時間がかかりすぎて止まりました。もう一度「席替えスタート！」を押してください。'
+        : '席を決められませんでした。もう一度「席替えスタート！」を押してください。続くときは「準備・設定」の「席の調整」を見直してください。');
+    } finally {
+      stopClock(!!cells);
+      busy = false;
+      fxPanel();
+      $('start').disabled = false;
+      $('room').disabled = false;
+      $('cls').disabled = false;
+      $('printBtns').style.display = cells ? '' : 'none';  // 完成したら印刷ボタンを出す
+    }
+  };
+
+  /* ---------- どんでん返しの回数（みんなの前で決められる。その場だけ） ---------- */
+  // 「演出の設定」画面：どんでん返しの回数と、フェイントの出やすさ（その場だけ。先生用画面の設定から始まる）
+  let pend = null;   // 画面で選んでいる途中の値
+  let ddBase = { min: 0, max: 5 };   // おまかせの範囲（先生用画面の設定）
+  const fkRateName = v => (v === 0 ? 'なし' : v + '%');
+  const fkKindName = v => (v === 50 ? '半々' : 'ちがう席まで' + v + '%・引き返す' + (100 - v) + '%');
+  function drawDdPop() {
+    const lo = pend.dondenMin, hi = pend.dondenMax;
+    document.querySelectorAll('#ddCount button').forEach(b => {
+      b.classList.toggle('on', b.dataset.n === 'r' ? (lo === ddBase.min && hi === ddBase.max && lo !== hi)
+        : (lo === hi && String(lo) === b.dataset.n));
+      if (b.dataset.n === 'r') b.textContent = '🎲 おまかせ（' + ddBase.min + '〜' + ddBase.max + '回）';
+    });
+    $('fkRate').value = pend.fakeRate;
+    $('fkKind').value = pend.fakeFarRate;
+    const all = pend.fakeRate, far = pend.fakeFarRate;
+    $('fkRateVal').textContent = all + '%' + (all > 0 ? '（約' + Math.round(100 / all * 10) / 10 + '回に1回）' : '（出ない）');
+    $('fkKindVal').textContent = '途中で引き返す ' + (100 - far) + '%　／　ちがう席まで行く ' + far + '%';
+    $('ddCur').textContent = '（今：' + (lo === hi ? lo + '回' : lo + '〜' + hi + '回') + '）';
+    $('fkCur').textContent = '';
+    $('fkAuto').classList.toggle('on', !!pend.fakeAuto);
+    // 大どんでん返しの確率は、②と③で別々（②：bigRate2、③：bigRate）
+    const bk = revealMode === '2' ? 'bigRate2' : 'bigRate';
+    const bv = Number(pend[bk]) || 0;
+    $('bigRate').value = bv;
+    $('bigOff').checked = bv === 0;
+    $('bigRateVal').textContent = bv === 0 ? '0%（出ない）' : bv + '%（約' + Math.round(100 / bv * 10) / 10 + '回に1回）';
+    $('fkBody').classList.toggle('auto', !!pend.fakeAuto);
+    Object.assign(info, pend);   // 横の設定欄で変えたら、すぐに反映（「決定」ボタンはない）
+  }
+  // 演出の設定は、画面の左に常に出しておく（②なら②の設定、③なら③の設定。①や希望を聞くとき、発表中は出さない）
+  let fxHidden = false;   // 「🎬 設定」ボタンで、出す／かくすを切りかえる
+  function fxPanel() {
+    const P = $('ddPop');
+    const show = !!info && !info.error && !busy && mode === 'shuffle' && revealMode !== '1' && !fxHidden && !!pend;
+    const m2 = revealMode === '2';
+    P.classList.toggle('mode2', m2);
+    $('ddTitle').textContent = m2 ? '🎬 ②テンポよくの演出' : '🎬 ③一人ずつの演出';
+    const was = !P.hidden;
+    P.hidden = !show;
+    document.body.classList.toggle('fxside', show);
+    if (was !== show) { grid.querySelectorAll('.seat').forEach(fit); placeDesk(); }
+    $('fxBtn').classList.toggle('on', show);
+  }
+  function openDondenPop() {
+    if (busy || !info || info.error) return;
+    pend = {
+      dondenMin: Number(info.dondenMin) || 0, dondenMax: Number(info.dondenMax) || 0,
+      fakeRate: info.fakeRate ?? 25, fakeFarRate: info.fakeFarRate ?? 50,
+      fakeAuto: !!info.fakeAuto,
+      bigRate: info.bigRate ?? 30,
+      bigRate2: Number(info.bigRate2) || 0,
+    };
+    drawDdPop();
+    fxPanel();
+  }
+  document.querySelectorAll('#ddCount button').forEach(b => {
+    b.onclick = () => {
+      if (b.dataset.n === 'r') { pend.dondenMin = ddBase.min; pend.dondenMax = ddBase.max; }
+      else { pend.dondenMin = pend.dondenMax = Number(b.dataset.n); }
+      tone(660, 0.12, 'triangle', 0.12);
+      drawDdPop();
+    };
+  });
+  let bigBack = { bigRate: 30, bigRate2: 30 };   // 「出さない」を外したときにもどす確率
+  const bigKey = () => (revealMode === '2' ? 'bigRate2' : 'bigRate');
+  $('bigRate').oninput = () => { pend[bigKey()] = Number($('bigRate').value); drawDdPop(); };
+  // 「大どんでん返しは出さない」：チェックで0%に。外したら、前の確率（なければ30%）にもどす
+  $('bigOff').onchange = () => {
+    const k = bigKey();
+    if ($('bigOff').checked) { if (pend[k] > 0) bigBack[k] = pend[k]; pend[k] = 0; }
+    else pend[k] = bigBack[k] || 30;
+    drawDdPop();
+  };
+  $('fkRate').oninput = () => { pend.fakeRate = Number($('fkRate').value); pend.fakeAuto = false; drawDdPop(); };
+  $('fkKind').oninput = () => { pend.fakeFarRate = Number($('fkKind').value); pend.fakeAuto = false; drawDdPop(); };
+  // おまかせ：もう一度押すと元のスライドバーにもどる
+  $('fkAuto').onclick = () => { pend.fakeAuto = !pend.fakeAuto; tone(740, 0.12, 'triangle', 0.12); drawDdPop(); };
+  // おまかせのとき、席替えを始めるたびに確率をこっそり決める（10〜60%、ちがう席まで行く 20〜80%）
+  function rollFakeAuto() {
+    if (!info.fakeAuto) return;
+    const r = (lo, hi) => lo + 5 * Math.floor(Math.random() * ((hi - lo) / 5 + 1));
+    info.autoFakeRate = r(10, 60);
+    info.autoFakeFarRate = r(20, 80);
+  }
+  $('ddOk').onclick = () => {
+    Object.assign(info, pend);
+    fxHidden = true;   // 決定したら、欄を閉じる（「🎬 設定」でまた出せる）
+    fxPanel();
+    const dd = pend.dondenMin !== pend.dondenMax ? pend.dondenMin + '〜' + pend.dondenMax + '回のどれか'
+      : pend.dondenMin === pend.dondenMax ? pend.dondenMin + '回' : pend.dondenMin + '〜' + pend.dondenMax + '回';
+
+    tone(523, 0.15, 'triangle', 0.15); tone(784, 0.25, 'triangle', 0.15, 0.12);
+  };
+
+  /* ---------- 名前の出し方を切りかえる ---------- */
+  $('nameMode').onclick = () => {
+    if (busy || !info || info.error) return;
+    const list = ['フルネーム', '苗字だけ', '名前だけ'];
+    info.nameMode = list[(list.indexOf(info.nameMode || '苗字だけ') + 1) % list.length];
+    makeDisplayNames();
+    draw();
+    google.script.run.bSetNameMode(info.classId, info.nameMode); // 次に開いたときも同じ出し方にする
+  };
+
+  /* ============================================================
+   * 🖨 座席表の印刷（A4・教卓の絵・番号・ふりがな・名前・性別）
+   * ========================================================== */
+  function printSeatHTML(o) {
+    // o = { rows, cols, desks:['行-列'…], deskPos, cells:[{r,c,no,name,kana,sex}], flip, title }
+    const esc2 = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    const zen = s => String(s || '').trim().replace(/\s+/g, '　');   // 苗字と名前の間を全角スペースに
+    const usedC = new Set(o.desks.map(k => Number(k.split('-')[1])));
+    const usedR = new Set(o.desks.map(k => Number(k.split('-')[0])));
+    const landscape = o.cols >= 8 && o.cols > o.rows;
+    const W = landscape ? 275 : 188;                 // 印刷できる幅（mm）（線が切れないよう少し小さめ）
+    const H = landscape ? 190 : 277;                 // 印刷できる高さ（mm）
+    const foot = 34;                                 // 教卓・タイトルの分（mm）
+    const cu = [], ru = [];
+    for (let c = 1; c <= o.cols; c++) cu.push(usedC.has(c) ? 1 : 0.3); // 通路は細く
+    for (let r = 1; r <= o.rows; r++) ru.push(usedR.has(r) ? 1 : 0.3);
+    if (o.flip) { cu.reverse(); ru.reverse(); }
+    const unitW = W / cu.reduce((a, b) => a + b, 0);
+    const unitH = Math.min(46, (H - foot) / ru.reduce((a, b) => a + b, 0));
+    // 性別の欄：o.sexMark が 'なし' なら欄ごと消す。'男女' なら M→男、F→女 と書く
+    const sexMark = o.sexMark || 'MF';
+    const showSex = sexMark !== 'なし' && o.cells.some(x => x.sex);
+    const sexText = s => sexMark === '男女' ? ({ M: '男', F: '女' }[s] || s || '') : (s || '');
+    const showKana = o.cells.some(x => x.kana);
+    const sexW = showSex ? 4.5 : 0;
+    const map = {};
+    o.cells.forEach(x => (map[x.r + '-' + x.c] = x));
+    const deskSet = new Set(o.desks);
+
+    let seats = '';
+    for (let i = 0; i < o.rows; i++) {
+      for (let j = 0; j < o.cols; j++) {
+        const r = o.flip ? o.rows - i : i + 1;
+        const c = o.flip ? o.cols - j : j + 1;
+        const k = r + '-' + c;
+        const x = map[k];
+        if (!deskSet.has(k) || !x) { seats += '<div></div>'; continue; }
+        const w = unitW - sexW - 3;
+        const h = unitH;
+        const nm = zen(String(x.name || '').replace(/\(ｻﾝﾌﾟﾙ\)$/, '')), kn = zen(x.kana);   // 見本の印は印刷しない
+        const nameF = Math.min(h * 0.26, w / Math.max(nm.length, 5));   // 5文字までは同じ大きさ（長い名前だけ小さく）
+        const kanaF = Math.min(h * 0.11, w / Math.max(kn.length, 8));   // 8文字までは同じ大きさ
+        seats += '<div class="ps-seat">' +
+          '<div class="ps-no" style="font-size:' + Math.min(h * 0.17, 7) + 'mm">' + esc2(x.no) + '</div>' +
+          '<div class="ps-body">' +
+            (showSex ? '<div class="ps-sex">' + esc2(sexText(x.sex)) + '</div>' : '') +
+            '<div class="ps-names">' +
+              (showKana ? '<div class="ps-kana" style="font-size:' + kanaF + 'mm">' + esc2(kn) + '</div>' : '') +
+              '<div class="ps-name" style="font-size:' + nameF + 'mm">' + esc2(nm) + '</div>' +
+            '</div></div></div>';
+      }
+    }
+    const flipPos = { '左': '右', '真ん中': '真ん中', '右': '左' };
+    const pos = o.flip ? flipPos[o.deskPos] : o.deskPos;
+    const desk = '<svg class="ps-desk" viewBox="0 0 120 50" width="48mm" height="20mm">' +
+      '<polygon points="12,2 108,2 120,22 0,22" fill="#d9a46b"/>' +
+      '<rect x="0" y="22" width="120" height="4" fill="#f2d9bd"/>' +
+      '<rect x="10" y="26" width="100" height="24" fill="#a87034"/></svg>';
+    const title = o.title ? '<div class="ps-title">' + esc2(o.title) + '</div>' : '';   // 見出しなしなら枠ごと出さない
+    // 教卓とタイトルの並び（教卓が左にあるときはタイトルを右に）
+    const slotOf = { '左': 0, '真ん中': 1, '右': 2 };
+    const slot = pos in slotOf ? slotOf[pos] : 1;
+    const parts = ['', '', ''];
+    parts[slot] = desk;
+    parts[slot === 0 ? 2 : 0] = title;
+    const deskRow = '<div class="ps-foot">' + parts.map((p, i) =>
+      '<div style="text-align:' + ['left', 'center', 'right'][i] + '">' + p + '</div>').join('') + '</div>';
+    const grid = '<div class="ps-grid" style="grid-template-columns:' + cu.map(u => (u * unitW).toFixed(2) + 'mm').join(' ') +
+      ';grid-template-rows:' + ru.map(u => (u * unitH).toFixed(2) + 'mm').join(' ') + '">' + seats + '</div>';
+    return {
+      landscape: landscape,
+      html: '<div class="ps-page" style="width:' + W + 'mm">' + (o.flip ? grid + deskRow : deskRow + grid) + '</div>',
+    };
+  }
+
+  function printSeats(o) {
+    const p = printSeatHTML(o);
+    $('printArea').innerHTML = p.html;
+    // 用紙の余白を0にすると、ブラウザが上下に入れる日付・URLが出なくなる（余白は #printArea の内側でとる）
+    $('pageStyle').textContent = '@page { size: A4 ' + (p.landscape ? 'landscape' : 'portrait') + '; margin: 0; }';
+    setTimeout(() => window.print(), 150);
+  }
+
+  // 印刷の見出しを作る。head に入っている文字だけ使う（C=クラス名、D=日付、W=「席替え」または「出席番号順」）
+  function makeHead(name, date, head, order) {
+    head = head == null ? 'CDW' : head;
+    const back = [head.indexOf('D') >= 0 ? String(date || '').trim() : '',
+                  head.indexOf('W') >= 0 ? (order ? '出席番号順' : '席替え') : ''].filter(s => s).join(' ');
+    return [head.indexOf('C') >= 0 ? name : '', back].filter(s => s).join('　');
+  }
+  function dateOf(time) {   // '2026/12/03 …' → '12/3'（なければ今日）
+    const m = String(time || '').match(/\d{4}\/(\d{2})\/(\d{2})/);
+    const d = new Date();
+    return m ? Number(m[1]) + '/' + Number(m[2]) : (d.getMonth() + 1) + '/' + d.getDate();
+  }
+
+  // 出席番号順に並べる（演出なし。左前から／右前から）
+  // 出席番号順の座席を「見る・印刷する」だけ（席替えの結果は変えない）
+  let orderView = false;   // 今、出席番号順の座席を表示しているか
+  let savedView = null;    // 表示する前の画面（もどるときに使う）
+  $('ordOpen').onclick = () => {
+    if (busy || !info || info.error) return;
+    $('ordPop').hidden = false;
+  };
+  $('ordCancel').onclick = () => { $('ordPop').hidden = true; };
+  document.querySelectorAll('.ordGo').forEach(b => {
+    b.onclick = () => {
+      $('ordPop').hidden = true;
+      if (busy) return;
+      busy = true;
+      $('start').disabled = true;
+      say('並べています…');
+      waitBox('並べています…');
+      google.script.run
+        .withSuccessHandler(d => {
+          waitBox('');
+          busy = false;
+          if (!orderView) savedView = { cells: cells, orderTitle: orderTitle, time: $('time').textContent };
+          orderView = true;
+          cells = d.cells;
+          orderTitle = true;
+          draw();
+          $('start').style.display = 'none';
+          $('ordBack').style.display = '';
+          say('出席番号順（' + (b.dataset.right === '1' ? '右前から' : '左前から') + '）の座席です。印刷できます。');
+        })
+        .withFailureHandler(() => {
+          waitBox('');
+          busy = false;
+          $('start').disabled = false;
+          say('並べられませんでした。「準備・設定」で確認してください。');
+        })
+        .bOrder(info.classId, b.dataset.right === '1', false);
+    };
+  });
+  // タブやクラスを切りかえたときは、出席番号順の表示を終わりにする
+  function endOrderView() {
+    orderView = false; savedView = null;
+    $('start').style.display = ''; $('ordBack').style.display = 'none';
+  }
+  // もどる：表示する前の画面にもどす
+  $('ordBack').onclick = () => {
+    if (busy) return;
+    orderView = false;
+    cells = savedView ? savedView.cells : null;
+    orderTitle = savedView ? savedView.orderTitle : false;
+    savedView = null;
+    $('start').style.display = '';
+    $('start').disabled = false;
+    $('ordBack').style.display = 'none';
+    draw();
+    say(cells ? '席替えの結果にもどりました' : 'ボタンを押すと席替えが始まります');
+  };
+
+  document.querySelectorAll('.printBtn').forEach(b => {
+    b.onclick = () => {
+      if (!cells || busy) return;
+      printSeats({
+        rows: info.rows, cols: info.cols, desks: info.desks, deskPos: info.deskPos, sexMark: info.sexMark,
+        cells: cells.map(x => Object.assign({}, x, { name: String(x.name || '').replace(/\(ｻﾝﾌﾟﾙ\)$/, '') })),
+        flip: b.dataset.flip === '1',   // 1 = 教卓から見た図、0 = 生徒から見た図
+        title: makeHead(info.title.replace('　席替え', ''), dateOf(orderTitle ? '' : $('time').textContent),
+                        info.printHead, orderTitle),
+      });
+    };
+  });
+
+  /* ---------- クラス・教室の切りかえ ---------- */
+  function fillSelect(sel, list, value) {
+    sel.innerHTML = '';
+    list.forEach(x => {
+      const o = document.createElement('option');
+      o.value = x.id;
+      o.textContent = x.name;
+      sel.appendChild(o);
+    });
+    sel.value = value;
+  }
+
+  function applyInfo(d) {
+    fillSelect($('cls'), d.classes || [], d.classId);
+    $('cls').style.display = (d.classes || []).length > 1 ? '' : 'none';
+    $('clsGrp').style.display = $('cls').style.display;
+    if (d.error) {
+      // 名簿や教室がまだないとき（理由は先生用画面で確認）
+      info = { classId: d.classId, error: true };
+      grid.innerHTML = '';
+      $('room').style.display = 'none';
+      $('wishPanel').style.display = 'none';
+      $('shuffleBar').style.display = 'none';
+      say(d.error);
+      return;
+    }
+    info = d;
+    endOrderView();
+    // 見本の生徒の「(ｻﾝﾌﾟﾙ)」は先生用画面だけの印。授業画面（と印刷）では出さない（見本かどうかは上の札で分かる）
+    d.students.forEach(s => { s.name = String(s.name).replace(/\(ｻﾝﾌﾟﾙ\)$/, ''); });
+    // おまかせの範囲＝先生用画面で決めた回数（例：1〜5回）
+    ddBase = { min: Number(d.dondenMin) || 0, max: Math.max(Number(d.dondenMin) || 0, Number(d.dondenMax) || 0) };
+    setSpeed(d.speed || 1);   // 先生用画面で決めた速さから始める
+    byId = {};
+    d.students.forEach(s => (byId[s.id] = s));
+    prefs = {};
+    d.prefs.forEach(p => {
+      prefs[p.id] = p.type === '固定' ? { type: '固定', r: Number(p.r), c: Number(p.c) } : { type: p.type };
+    });
+    $('title').textContent = d.title;
+    if (d.sample) $('title').insertAdjacentHTML('beforeend', '<span class="sample-tag">見本の名前</span>');
+    makeDisplayNames();
+    fillSelect($('room'), d.rooms, d.roomId);
+    $('room').style.display = 'none';   // 教室はクラスごとに1つなので、授業画面では選ばない
+    cells = null;
+    picking = null;
+    draw();
+  }
+
+  // 画面のまん中に「読み込み中…」などを出す（'' で消す）
+  function waitBox(t) {
+    if (t) $('swText').textContent = t;
+    $('switching').hidden = !t;
+  }
+  function switchTo(fn, arg, okMsg, after) {
+    if (busy) return;
+    flushSave();   // 前のクラスの希望を、切りかえる前に保存
+    bulk = null;
+    busy = true;
+    $('cls').disabled = $('room').disabled = true;
+    say('切りかえています…');
+    waitBox('切りかえています…');   // 画面のまん中にも出す（下の文字だけだと気づきにくいので）
+    google.script.run
+      .withSuccessHandler(d => {
+        waitBox('');
+        applyInfo(d);
+        if (!d.error) say(okMsg(d));
+        busy = false;
+        $('cls').disabled = $('room').disabled = false;
+        if (!d.error && after) after(d);
+      })
+      .withFailureHandler(() => {
+        waitBox('');
+        say('切りかえられませんでした。');
+        busy = false;
+        $('cls').disabled = $('room').disabled = false;
+      })[fn](...arg);
+  }
+
+  $('cls').onchange = () => {
+    if (busy) { $('cls').value = info.classId; return; }
+    switchTo('bSetClass', [$('cls').value], d => d.title.replace('　席替え', '') + 'にしました', () => {
+      // クラスを変えたら、そのクラスの設定で「演出の設定」をもう一度出す
+      fxHidden = false;   // クラスを変えたら、そのクラスの演出の設定を左の欄に出しなおす
+      if (mode === 'shuffle') openDondenPop();
+    });
+  };
+  // 「演出の設定」をあとから開きなおす
+  $('fxBtn').onclick = () => {
+    if (busy || !info || info.error) return;
+    if (mode !== 'shuffle') { fxHidden = false; $('tabShuffle').click(); return; }
+    fxHidden = !fxHidden;
+    openDondenPop();
+  };
+
+  window.addEventListener('resize', () => grid.querySelectorAll('.seat').forEach(fit));
+
+  /* ---------- 最初の読み込み ---------- */
+  google.script.run
+    .withSuccessHandler(d => {
+      waitBox('');
+      applyInfo(d);
+      if (!d.error) say('名前をタッチして、希望を選んでください');
+    })
+    .withFailureHandler(() => { waitBox(''); say('読み込めませんでした。ページを再読み込みしてください。'); })
+    .bInit('');
+
+  // スライドバーの両はしのアイコン・文字を押しても、1目もりずつ動かせる（data-step="スライドバーのid" data-d="-1 か 1"）
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-step]');
+    if (!b) return;
+    const r = document.getElementById(b.dataset.step);
+    if (!r || r.disabled) return;
+    const st = Number(r.step) || 1;
+    const v = Math.min(Number(r.max), Math.max(Number(r.min), Number(r.value) + st * Number(b.dataset.d)));
+    if (v === Number(r.value)) return;
+    r.value = v;
+    r.dispatchEvent(new Event('input', { bubbles: true }));
+    r.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+
+  // 背景の絵を、画面が出たあとで取りに行く（なければ今までどおりの無地）
+  //   一度取った絵は、このブラウザに1日おぼえておく（次からはサーバーに取りに行かず、すぐ出る）
+  try {
+    const showBg = d => {
+      const L = document.getElementById('bgLayer');
+      L.style.setProperty('--bg', 'url(' + d + ')');
+      document.body.classList.add('hasbg');
+      L.classList.add('on');
+    };
+    const KEY = 'seki_bg_board';
+    let mem = null;
+    try { mem = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+    if (mem && mem.d && Date.now() - mem.t < 24 * 3600 * 1000) {
+      showBg(mem.d);
+    } else {
+      google.script.run.withSuccessHandler(d => {
+        if (!d) return;
+        showBg(d);
+        try { localStorage.setItem(KEY, JSON.stringify({ t: Date.now(), d: d })); } catch (e) {}
+      }).withFailureHandler(() => { if (mem && mem.d) showBg(mem.d); }).getBg('board');
+    }
+  } catch (e) {}
+</script>
+</body>
+</html>

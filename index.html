@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ライブ席替え</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ff6b3d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ライブ席替え">
+<script src="shim.js"></script>
+<script src="core.js"></script>
+</head>
+<body>
+<script>
+  (function () {
+    var doc = new DOMParser().parseFromString(homeHtml_(), 'text/html');
+    doc.querySelectorAll('head style').forEach(function (st) { document.head.appendChild(st); });
+    document.body.innerHTML = doc.body.innerHTML;
+    document.body.setAttribute('style', doc.body.getAttribute('style') || '');
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+<meta charset="utf-8">
+<title>ライブ席替え（準備・設定）</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ff6b3d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ライブ席替え">
+
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: #f3f6fb; color: #222;
+    font-family: "Hiragino Sans", "Noto Sans JP", "Meiryo", sans-serif; font-size: 16px;
+  }
+  button, select, input { font-family: inherit; font-size: 16px; }
+  button {
+    border: none; border-radius: 10px; padding: 9px 16px; cursor: pointer;
+    background: #e3e8f0; color: #222; font-weight: bold;
+  }
+  button:hover { filter: brightness(.96); }
+  button.primary { background: #2f6fd6; color: #fff; }
+  button.orange { background: #ff6b3d; color: #fff; }
+  button.danger { background: #fde3e3; color: #b3261e; }
+  button.on { background: #2f6fd6; color: #fff; }
+  button.small { padding: 5px 10px; font-size: 14px; }
+  input[type=text], select { padding: 7px 10px; border: 2px solid #c9d3e3; border-radius: 8px; background: #fff; }
+
+  header {
+    background: #fff; border-bottom: 1px solid #dde3ec; padding: 12px 24px;
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    position: sticky; top: 0; z-index: 10;
+  }
+  header h1 { font-size: 22px; margin: 0 12px 0 0; }
+  /* クラスを選ぶボタンの列 */
+  #classBar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 24px 0; }
+  .cb-label { font-size: 15px; color: #555; }
+  #classBtns { display: contents; }
+  #classBtns button { font-size: 17px; padding: 9px 20px; background: #fff; border: 2px solid #c9d3e3; color: #333; }
+  #classBtns button.on { background: #2f6fd6; border-color: #2f6fd6; color: #fff; }
+  header .grow { flex: 1; }
+  a.boardLink {
+    background: #ff6b3d; color: #fff; text-decoration: none; font-weight: bold;
+    padding: 9px 16px; border-radius: 10px;
+  }
+  nav { display: flex; gap: 6px; padding: 14px 24px 0; flex-wrap: wrap; }
+  nav button { border-radius: 12px 12px 0 0; padding: 12px 22px; font-size: 17px; background: #dfe5ee; }
+  nav button.on { background: #fff; color: #2f6fd6; box-shadow: 0 -2px 0 #2f6fd6 inset; }
+  main { background: #fff; margin: 0 24px 24px; border-radius: 0 12px 12px 12px; padding: 24px; min-height: 60vh; }
+  #status { position: fixed; right: 24px; bottom: 24px; z-index: 60; background: #2e7d32; color: #fff; font-weight: bold;
+    font-size: 15px; padding: 10px 18px; border-radius: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.2);
+    opacity: 0; transform: translateY(12px); transition: opacity .25s, transform .25s; pointer-events: none; }
+  #status.show { opacity: 1; transform: none; }
+  #status.err { background: #c62828; }
+  /* 読み込み中（画面のまん中） */
+  #busy { position: fixed; inset: 0; z-index: 70; background: rgba(255,255,255,.55); display: flex; align-items: center; justify-content: center; }
+  #busy[hidden] { display: none; }
+  #busy .bx { background: #fff; border-radius: 16px; padding: 22px 34px; box-shadow: 0 6px 24px rgba(0,0,0,.18);
+    display: flex; align-items: center; gap: 16px; font-size: 20px; font-weight: bold; color: #2f6fd6; }
+  #busy .sp { width: 30px; height: 30px; border: 4px solid #cfe0f7; border-top-color: #2f6fd6; border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .warn { background: #fff4e5; border: 2px solid #f0a35b; border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; }
+  .secret { background: #fdecef; border: 2px solid #e57373; border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; font-weight: bold; }
+  .hint { color: #666; font-size: 14px; }
+  /* 座席表・印刷タブ：左に座席表、右にボタンの欄 */
+  /* 座席表のすぐ右にボタンの欄を置く。画面が狭いとき（拡大したとき）は、自動で座席表の下に回る */
+  .rs-wrap { display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
+  .rs-main { flex: 0 1 auto; max-width: 100%; overflow-x: auto; }
+  .rs-side { flex: 0 0 300px; display: flex; flex-direction: column; gap: 14px; }
+  .rs-card { border: 2px solid #dde3ec; border-radius: 14px; padding: 14px; background: #fafbfd; }
+  .rs-h { font-weight: bold; font-size: 17px; margin-bottom: 10px; }
+  .rs-sub { font-size: 14px; color: #555; margin: 12px 0 6px; }
+  .rs-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .rs-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .rs-btn { padding: 12px 6px; font-size: 15px; background: #fff; border: 2px solid #c9d3e3; border-radius: 10px; font-weight: bold; }
+  .rs-btn.small { padding: 8px 4px; font-size: 14px; white-space: nowrap; }
+  .rs-btn.on { background: #2f6fd6; border-color: #2f6fd6; color: #fff; }
+  .rs-btn.print { background: #2f6fd6; border-color: #2f6fd6; color: #fff; }
+  .rs-btn.back { width: 100%; margin-top: 8px; background: #ff6b3d; border-color: #ff6b3d; color: #fff; }
+  .rs-date { margin-top: 8px; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+  .rs-date input { width: 6.5em; font-size: 16px; padding: 4px 6px; border: 1px solid #bbb; border-radius: 6px; }
+  .rs-date .rs-btn { width: auto; padding: 4px 8px; }
+  .rs-prev { margin-top: 8px; font-size: 13px; color: #555; }
+  .rs-prev span { display: inline-block; border: 1px solid #333; padding: 2px 8px; color: #000; background: #fff; }
+  .rs-hint { font-size: 12.5px; color: #777; margin-top: 8px; line-height: 1.6; }
+  /* 席替えの設定：ブロックを左右に並べる */
+  .st-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 18px; align-items: start; }
+  .st-col { display: flex; flex-direction: column; gap: 14px; }
+  .st-card { background: #f7f9fc; border: 1px solid #dde3ee; border-radius: 14px; padding: 4px 18px 12px; }
+  .st-card h2 { margin-top: 12px; }
+  .st-card .row { margin: 8px 0; }
+  .st-card .row input[type=range] { width: 220px; }
+  .ro-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ro-list { max-height: 560px; overflow-y: auto; border: 1px solid #dde3ee; border-radius: 10px; background: #fff; }
+  .ro-list table { width: 100%; }
+  .ro-list th { position: sticky; top: 0; background: #eef3fb; z-index: 1; }
+  .ro-grid textarea { height: 130px; }
+  .ro-grid .sample-note { margin: 0; font-size: 14px; line-height: 1.7; }
+  .rm-grid { grid-template-columns: minmax(380px, 0.85fr) minmax(0, 1.15fr); }
+  .rm-right { position: sticky; top: 8px; overflow-x: auto; }
+  @media (max-width: 1150px) { .st-grid, .ro-grid, .rm-grid { grid-template-columns: 1fr; } .rm-right { position: static; } }
+  .fx { border: 3px solid #ff6b3d; border-radius: 14px; background: #fff; overflow: hidden; }
+  .fx-head { padding: 12px 18px; background: #fff1ea; }
+  .fx-title { font-size: 19px; font-weight: bold; color: #b8410f; }
+  .fx-now { font-size: 13.5px; color: #6d4c41; margin-top: 4px; }
+  .fx-in { padding: 0 18px 12px; }
+  .fx-in h3 { font-size: 16px; margin: 14px 0 8px; border-left: 4px solid #2f6fd6; padding-left: 8px; }
+  .sample-note { background: #fff6d6; border: 2px solid #f0b400; border-radius: 12px; padding: 14px 18px; margin: 0 0 18px;
+    font-size: 15px; line-height: 1.8; color: #5a4300; }
+  .sample-note b { font-size: 17px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+  h2 { font-size: 19px; margin: 26px 0 10px; border-left: 6px solid #2f6fd6; padding-left: 10px; }
+  h2:first-child { margin-top: 0; }
+
+  /* 名簿 */
+  textarea { width: 100%; min-height: 120px; font-size: 15px; padding: 10px; border: 2px solid #c9d3e3; border-radius: 8px; font-family: inherit; }
+  table { border-collapse: collapse; }
+  td, th { padding: 4px 6px; border-bottom: 1px solid #eee; text-align: left; }
+  th { font-size: 14px; color: #555; }
+  td input.no { width: 70px; }
+  td input.nm { width: 200px; }
+  td input.kn { width: 200px; }
+
+  /* 教室の図 */
+  .roomwrap { display: inline-flex; flex-direction: column; gap: 8px; }
+  .deskbar { display: flex; }
+  .desk {
+    background: #ffe8a3; border: 3px solid #c9a227; border-radius: 8px;
+    font-weight: bold; padding: 4px 30px; text-align: center;
+  }
+  .grid { display: grid; gap: 6px; user-select: none; }
+  .cell {
+    width: 64px; height: 44px; border-radius: 8px; border: 2px dashed #ccd;
+    display: flex; align-items: center; justify-content: center; font-size: 12px; text-align: center;
+    cursor: pointer; overflow: hidden; line-height: 1.15; background: #fafbfc;
+  }
+  .cell.d { background: #dbe8fb; border: 2px solid #7aa7e0; }
+  .cell.fix { background: #fde3e3; border-color: #e57373; font-weight: bold; }
+  .cell.pick { outline: 3px solid #ff6b3d; }
+  .cell.nodesk { cursor: default; visibility: hidden; }
+  .grid.big .cell { width: 96px; height: 56px; font-size: 15px; }
+
+  /* 小さな窓 */
+  #modal { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; z-index: 100; }
+  #modal[hidden] { display: none; }
+  #modal .box { background: #fff; border-radius: 14px; padding: 24px; min-width: 380px; max-width: 90vw; }
+  #modal .msg { font-size: 17px; margin-bottom: 16px; white-space: pre-wrap; }
+  #modal input { width: 100%; margin-bottom: 16px; }
+  #modal .btns { display: flex; gap: 10px; justify-content: flex-end; }
+
+  .num { display: inline-block; min-width: 2em; text-align: center; font-size: 20px; font-weight: bold; }
+  label.chk { display: flex; gap: 8px; align-items: center; font-size: 17px; margin: 10px 0; cursor: pointer; }
+  label.chk input { width: 20px; height: 20px; }
+
+  /* ---------- 印刷用 ---------- */
+  #printArea { display: none; }
+  .ps-page { font-family: "BIZ UDMincho", "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif; color: #000; }
+  .ps-grid { display: grid; }
+  .ps-seat { border: 0.35mm solid #000; margin: 0 -0.35mm -0.35mm 0; display: flex; flex-direction: column; overflow: hidden; }
+  .ps-no { height: 30%; display: flex; align-items: center; justify-content: center; border-bottom: 0.2mm dotted #555; }
+  .ps-body { flex: 1; display: flex; min-height: 0; }
+  .ps-sex { width: 4.5mm; border-right: 0.2mm dotted #555; display: flex; align-items: center; justify-content: center; font-size: 3mm; }
+  .ps-names { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2mm; }
+  .ps-kana, .ps-name { white-space: nowrap; line-height: 1.1; }
+  .ps-foot { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: end; height: 30mm; padding: 4mm 0; }
+  .ps-title { display: inline-block; border: 0.35mm solid #000; padding: 3mm 8mm; font-size: 7mm; white-space: nowrap; }
+  @media print {
+    html { zoom: 1 !important; }   /* 画面に合わせた拡大は、印刷には使わない */
+    html, body { height: auto !important; background: #fff !important; display: block !important; }
+    body > *:not(#printArea) { display: none !important; }
+    #printArea { display: block !important; padding: 10mm; }
+  }
+  [data-step] { cursor: pointer; user-select: none; }
+  button.stepIco { background: none; border: none; padding: 0 0.2em; font-size: 1.25em; line-height: 1; border-radius: 8px; box-shadow: none; }
+  button.stepIco:hover, span[data-step]:hover { background: rgba(0,0,0,.07); border-radius: 8px; }
+  button.stepIco:active, span[data-step]:active { transform: scale(0.9); }
+  /* 見出しの帯に、教室の前の絵（TeacherBg.html があるときだけ） */
+  header.hasbg { min-height: 86px; background: #f6efe4 var(--bg) center 58% / cover no-repeat; border-bottom: 3px solid #c9a46a; }
+  header.hasbg h1 { background: rgba(255,255,255,.88); padding: 8px 18px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+  header.hasbg #status:not(:empty) { background: rgba(255,255,255,.9); }
+  .bdRow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 0;border-bottom:1px solid #eee}
+  .bdRow .bdDel{margin-left:auto}
+  .bdChip{display:inline-block;background:#eef5ff;border:1px solid #b9d3f5;border-radius:12px;padding:1px 4px 1px 10px;white-space:nowrap}
+  .bdChip .small{padding:0 6px;margin-left:2px}
+</style>
+</head>
+<body>
+  <style id="pageStyle"></style>
+  <div id="printArea"></div>
+  <header>
+    <h1><svg viewBox="0 0 64 80" height="1.1em" style="vertical-align:-0.15em" aria-hidden="true"><rect x="15" y="10" width="4" height="66" rx="2" fill="#9aa3ad"/><rect x="45" y="10" width="4" height="66" rx="2" fill="#9aa3ad"/><rect x="11" y="8" width="42" height="17" rx="4" fill="#e2a65e" stroke="#a9692a" stroke-width="2"/><rect x="15" y="12" width="34" height="3" rx="1.5" fill="#f3c98e"/><rect x="9" y="47" width="4" height="29" rx="2" fill="#b7bec7"/><rect x="51" y="47" width="4" height="29" rx="2" fill="#b7bec7"/><path d="M6 41 h52 l-3 9 h-46 z" fill="#e2a65e" stroke="#a9692a" stroke-width="2" stroke-linejoin="round"/><rect x="10" y="43" width="44" height="2.5" rx="1.2" fill="#f3c98e"/><rect x="11" y="66" width="42" height="3" rx="1.5" fill="#9aa3ad"/></svg> ライブ席替え　準備・設定</h1>
+    <span class="grow"></span>
+    <span id="status"></span>
+    <a class="boardLink" id="boardLink" target="_blank"><svg viewBox="0 0 120 100" width="1.6em" height="1.3em" style="vertical-align:middle" aria-hidden="true"><rect x="57" y="0" width="6" height="6" fill="#8a8f98"/><rect x="42" y="5" width="36" height="11" rx="3" fill="#4a5160"/><rect x="54" y="14" width="12" height="4" rx="2" fill="#9fd3ff"/><rect x="4" y="27" width="112" height="64" rx="4" fill="#2f6b4f" stroke="#b07a3c" stroke-width="4"/><rect x="19" y="31" width="82" height="50" rx="2" fill="#fff" stroke="#d8dde6" stroke-width="1.5"/><polygon points="55,17 65,17 101,40 19,40" fill="#ffe680" opacity=".55"/><rect x="49" y="35" width="22" height="5" rx="1.5" fill="#ffd27a"/><rect x="25" y="44" width="14" height="9" rx="2" fill="#ff8a5c"/><rect x="43" y="44" width="14" height="9" rx="2" fill="#6fa8ff"/><rect x="61" y="44" width="14" height="9" rx="2" fill="#7fd17f"/><rect x="79" y="44" width="14" height="9" rx="2" fill="#ffbf47"/><rect x="25" y="56" width="14" height="9" rx="2" fill="#6fa8ff"/><rect x="43" y="56" width="14" height="9" rx="2" fill="#7fd17f"/><rect x="61" y="56" width="14" height="9" rx="2" fill="#ffbf47"/><rect x="79" y="56" width="14" height="9" rx="2" fill="#ff8a5c"/><rect x="25" y="68" width="14" height="9" rx="2" fill="#7fd17f"/><rect x="43" y="68" width="14" height="9" rx="2" fill="#ffbf47"/><rect x="61" y="68" width="14" height="9" rx="2" fill="#ff8a5c"/><rect x="79" y="68" width="14" height="9" rx="2" fill="#6fa8ff"/><rect x="14" y="91" width="92" height="5" rx="2" fill="#b07a3c"/><rect x="30" y="88" width="10" height="3" rx="1" fill="#fff"/><rect x="44" y="88" width="8" height="3" rx="1" fill="#ffd84d"/></svg> 本番を開く</a>
+  </header>
+  <div id="classBar"><span class="cb-label">クラス：</span><span id="classBtns"></span>
+    <button class="small" id="addClass">＋ クラスを追加</button></div>
+
+  <nav id="tabs">
+    <button data-tab="roster">📋 クラスと名簿</button>
+    <button data-tab="room">🏫 教室の設定</button>
+    <button data-tab="settings">🎬 席替えの設定</button>
+    <button data-tab="result">🖨 座席表・印刷</button>
+  </nav>
+  <main id="main"></main>
+  <div id="busy"><div class="bx"><div class="sp"></div>読み込み中…</div></div>
+
+  <div id="modal" hidden>
+    <div class="box">
+      <div class="msg" id="mMsg"></div>
+      <input type="text" id="mInput">
+      <div class="btns">
+        <button id="mCancel">やめる</button>
+        <button class="primary" id="mOk">OK</button>
+      </div>
+    </div>
+  </div>
+
+<script src="shim.js"></script>
+<script src="core.js"></script>
+<script>
+  /* ============================================================
+   * 準備
+   * ========================================================== */
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const uid = () => Math.random().toString(36).slice(2, 12);
+  const keyOf = (r, c) => r + '-' + c;
+
+  let classes = [];   // [{id, name}]
+  let rooms = {};     // { id: {name, rows, cols, desks, deskPos} }
+  let clsId = null;
+  let cls = null;     // 今のクラス（こっそり設定もふくむ）
+  let tab = 'roster';
+  let roomId = null;  // 「教室」タブで編集している教室
+  let picking = null; // 席の固定で席を選んでいる生徒のid
+  let adjustOpen = false; // 「席の調整」の中身を表示しているか（ふだんは隠しておく）
+  let adjustTimer = null;
+  let resultFlip = true;   // 座席表は「教卓から見た図」から
+
+  // サーバーを呼ぶ。保存以外（読み込み・並べかえなど）は、0.3秒以上かかったら画面のまん中に「読み込み中…」を出す
+  let busyCount = 0, busyTimer = null;
+  function showBusy(on) {
+    if (on) {
+      busyCount++;
+      if (busyCount === 1) busyTimer = setTimeout(() => { $('busy').hidden = false; }, 300);
+    } else {
+      busyCount = Math.max(0, busyCount - 1);
+      if (!busyCount) { clearTimeout(busyTimer); $('busy').hidden = true; }
+    }
+  }
+  function call(fn, ...args) {
+    const quiet = fn === 'tSaveClass' || fn === 'tSaveRoom' || fn === 'tSetCurrent';
+    if (!quiet) showBusy(true);
+    return new Promise((res, rej) =>
+      google.script.run
+        .withSuccessHandler(v => { if (!quiet) showBusy(false); res(v); })
+        .withFailureHandler(e => { if (!quiet) showBusy(false); rej(e); })[fn](...args));
+  }
+
+  // 保存などの知らせ：右下に小さく出して、少したったら消す（「保存中…」は保存が終わるまで出したまま）
+  let statusTimer = null;
+  function status(t, err) {
+    const s = $('status');
+    clearTimeout(statusTimer);
+    if (!t) { s.className = ''; return; }
+    s.textContent = t;
+    s.className = 'show' + (err ? ' err' : '');
+    if (!/中…$/.test(t)) statusTimer = setTimeout(() => { s.className = ''; }, err ? 6000 : 2200);
+  }
+
+  /* ---------- 小さな窓（確認・名前の入力） ---------- */
+  function ask(msg, withInput, def) {
+    return new Promise(res => {
+      $('mMsg').textContent = msg;
+      $('mInput').style.display = withInput ? '' : 'none';
+      $('mInput').value = def || '';
+      $('modal').hidden = false;
+      if (withInput) setTimeout(() => $('mInput').focus(), 50);
+      const done = v => { $('modal').hidden = true; $('mOk').onclick = $('mCancel').onclick = null; res(v); };
+      $('mOk').onclick = () => done(withInput ? $('mInput').value.trim() : true);
+      $('mCancel').onclick = () => done(withInput ? null : false);
+      $('mInput').onkeydown = e => { if (e.key === 'Enter') $('mOk').click(); };
+    });
+  }
+
+  /* ---------- 自動で保存 ---------- */
+  let saveTimer = null;
+  function saveClass() {
+    status('保存中…');
+    clearTimeout(saveTimer);
+    const id = clsId, obj = cls;   // 保存する前にクラスを切りかえても、まちがったクラスに保存しないように
+    saveTimer = setTimeout(async () => {
+      saveTimer = null;
+      try {
+        const res = await call('tSaveClass', id, obj);
+        classes = res.classes;
+        drawClassSel();
+        status(res.warnings.length ? '⚠ ' + res.warnings[0] : '保存しました ✓', res.warnings.length > 0);
+      } catch (e) {
+        status('保存できませんでした', true);
+      }
+    }, 600);
+  }
+
+  let roomTimer = null;
+  function saveRoom(id) {
+    status('保存中…');
+    clearTimeout(roomTimer);
+    roomTimer = setTimeout(async () => {
+      try {
+        // 保存中に先生がさらに机を変えても、画面の内容を上書きしない（画面の内容が正しい）
+        await call('tSaveRoom', id, rooms[id]);
+        status('保存しました ✓');
+      } catch (e) {
+        status('保存できませんでした', true);
+      }
+    }, 600);
+  }
+
+  /* ============================================================
+   * クラス
+   * ========================================================== */
+  function drawClassSel() {
+    $('classBtns').innerHTML = classes.map(c =>
+      '<button class="' + (c.id === clsId ? 'on' : '') + '" data-id="' + c.id + '">' + esc(c.name) + '</button>').join('');
+    document.querySelectorAll('#classBtns button').forEach(b => {
+      b.onclick = () => { if (b.dataset.id !== clsId) loadClass(b.dataset.id); };
+    });
+  }
+
+  async function loadClass(id) {
+    clsId = id;
+    cls = await call('tGetClass', id);
+    call('tSetCurrent', id);
+    if (!rooms[cls.roomId]) cls.roomId = Object.keys(rooms)[0];
+    roomId = cls.roomId;
+    picking = null;
+    adjustOpen = false;   // クラスを切りかえたら「席の調整」は閉じる
+    drawClassSel();
+    status('');
+    draw();
+  }
+
+
+  $('addClass').onclick = async () => {
+    const name = await ask('新しいクラスの名前を入れてください（例：2年3組）', true);
+    if (!name) return;
+    const res = await call('tCreateClass', name, clsId);   // 今のクラスの教室（コピー）と設定を引きつぐ
+    rooms[res.roomId] = res.room;
+    classes.push({ id: res.id, name: name });
+    loadClass(res.id);
+  };
+
+  // クラスを消す（「クラスと名簿」タブのいちばん下のボタンから）
+  async function deleteClass() {
+    const last = classes.length <= 1;
+    if (!await ask('「' + cls.name + '」を消しますか？\n名簿・教室の机の配置・席の調整・みんなの希望・設定が、すべて消えます。元にはもどせません。' +
+      (last ? '\n\n※ これが最後のクラスなので、はじめの状態（見本の35人と「見本の教室（35席）」の「見本のクラス」）にもどります。' : ''))) return;
+    clearTimeout(saveTimer);
+    const res = await call('tDeleteClass', clsId);
+    if (res && res.reset) {
+      classes = [{ id: res.id, name: '見本のクラス' }];
+      rooms[res.roomId] = res.room;   // 見本の教室（35席）
+      loadClass(res.id);
+    } else {
+      classes = classes.filter(c => c.id !== clsId);
+      loadClass(classes[0].id);
+    }
+  }
+
+  /* ============================================================
+   * タブ
+   * ========================================================== */
+  document.querySelectorAll('#tabs button').forEach(b => {
+    b.onclick = () => { tab = b.dataset.tab; picking = null; adjustOpen = false; draw(); };  // タブを移ったら「席の調整」は隠す
+  });
+
+  function draw() {
+    document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    ({ roster: drawRoster, room: drawRoom, secret: drawSecret, settings: drawSettings, result: drawResult })[tab]();
+  }
+
+  /* ============================================================
+   * 📋 名簿
+   * ========================================================== */
+  function parseList(text) {
+    const out = [];
+    text.split(/\r?\n/).forEach(line => {
+      line = line.trim();
+      if (!line) return;
+      let parts = line.split(/\t|,/).map(x => x.trim()).filter(Boolean);
+      if (parts.length === 1) {
+        // 「1 佐藤 陽菜」のように、番号と名前がスペースで分かれている場合
+        const m = parts[0].normalize('NFKC').match(/^(\d+)[\s.．、]+(.+)$/);
+        if (m) parts = [m[1], parts[0].slice(parts[0].length - m[2].length)];
+      }
+      if (/^(番号|出席番号|no\.?|氏名|名前)$/i.test(parts[0])) return;   // 見出しの行はとばす
+      const x = { no: '', name: '', kana: '', sex: '' };
+      if (parts.length >= 2 && /^\d+$/.test(parts[0].normalize('NFKC'))) x.no = parts.shift().normalize('NFKC');
+      x.name = parts.shift() || '';
+      // 残りの列から、ふりがな（ひらがな・カタカナ）と性別（男・女・M・F）を見つける
+      parts.forEach(v => {
+        const n = v.normalize('NFKC');
+        if (/^(男|男子|M|m)$/.test(n)) x.sex = 'M';
+        else if (/^(女|女子|F|f)$/.test(n)) x.sex = 'F';
+        else if (/^[ぁ-んァ-ヶー\s　]+$/.test(v) && !x.kana) x.kana = v;
+      });
+      if (x.name) out.push(x);
+    });
+    return out;
+  }
+
+  function addStudents(list, replace) {
+    if (replace) {
+      cls.students = [];
+      cls.apart = [];
+      cls.buddy = [];
+      cls.sample = false;
+    }
+    let max = Math.max(0, ...cls.students.map(s => Number(s.no) || 0));
+    list.forEach(x => {
+      cls.students.push({ id: uid(), no: x.no || String(++max), name: x.name, kana: x.kana || '', sex: x.sex || '', front: 0, fixR: 0, fixC: 0 });
+      if (x.no) max = Math.max(max, Number(x.no) || 0);
+    });
+    saveClass();
+    drawRoster();
+  }
+
+  function drawRoster() {
+    const n = cls.students.length;
+    $('main').innerHTML = `
+     <div class="st-grid ro-grid">
+      <div class="st-col">
+      ${cls.sample ? `<div class="sample-note"><b>👋 いま入っている ${n}人は、ためしに使うための「見本の名前」です（実在の生徒ではありません）。</b><br>
+        このまま「本番」で席替えを試せます。使い方が分かったら、左下の欄に自分のクラスの名簿を貼り付けて「名簿を作る」を押すと入れかわります。
+        受け持つクラスがいくつかあるときは、上の「＋ クラスを追加」でクラスを増やせます。クラスの名前は、このタブのいちばん上で変えられます。</div>` : ''}
+      <div class="st-card">
+      <h2>クラスの名前</h2>
+      <div class="row"><input type="text" id="clsName" value="${esc(cls.name)}" maxlength="30" style="font-size:17px;width:240px">
+        <span class="hint">書きかえると、上のボタンの名前も変わります。</span></div>
+      </div>
+
+      <div class="st-card">
+      <h2>名簿をまとめて入れる</h2>
+      <div class="hint">Excelなどから「番号」「氏名」「ふりがな」「性別（男・女 または M・F）」の列をコピーして、ここに貼り付けてください。<br>
+      ふりがなと性別はなくても大丈夫です（印刷した座席表に出るだけです）。氏名だけでも大丈夫です（番号は自動でつきます）。<br>
+      苗字と名前の間にスペースを入れておくと、「本番」で「苗字だけ」の表示が使えます。</div>
+      <textarea id="paste" placeholder="例）&#10;1	佐藤 陽菜	さとう ひな	女&#10;2	鈴木 蓮	すずき れん	男&#10;3	高橋 結衣	たかはし ゆい	女"></textarea>
+      <div class="row">
+        <button class="primary" id="pReplace">この内容で名簿を作る（今の名簿と入れかえ）</button>
+        <button id="pAppend">今の名簿の下に追加する</button>
+      </div>
+      </div>
+
+      <div class="st-card">
+      <h2 style="border-color:#e53935">このクラスを消す</h2>
+      <div class="row"><button class="danger" id="delClassBtn">🗑 「${esc(cls.name)}」を消す</button></div>
+      <div class="hint">名簿・教室の机の配置・席の調整・みんなの希望・設定が、すべて消えます。最後の1つを消すと、はじめの「見本のクラス」にもどります。</div>
+      </div>
+      </div>
+
+      <div class="st-card">
+      <h2>今の名簿（${n}人）</h2>
+      <div class="row">
+        <button id="addOne">＋ 1人追加</button>
+        <button id="sortNo">番号順に並べる</button>
+        ${n ? '<button class="danger" id="delAll">🗑 名前をぜんぶ消す</button>' : ''}
+      </div>
+      <div class="ro-list"><table>
+        <tr><th>番号</th><th>氏名</th><th>ふりがな</th><th>性別</th><th></th></tr>
+        ${cls.students.map(s => `
+          <tr data-id="${s.id}">
+            <td><input type="text" class="no" value="${esc(s.no)}"></td>
+            <td><input type="text" class="nm" value="${esc(s.name)}"></td>
+            <td><input type="text" class="kn" value="${esc(s.kana || '')}"></td>
+            <td><select class="sx">
+              <option value=""${!s.sex ? ' selected' : ''}>－</option>
+              <option value="M"${s.sex === 'M' ? ' selected' : ''}>男（M）</option>
+              <option value="F"${s.sex === 'F' ? ' selected' : ''}>女（F）</option>
+            </select></td>
+            <td><button class="small danger del">消す</button></td>
+          </tr>`).join('')}
+      </table></div>
+      ${n ? '' : '<p class="hint">まだ生徒がいません。左の欄に貼り付けるか、「＋ 1人追加」を押してください。</p>'}
+      </div>
+     </div>
+    `;
+    $('clsName').oninput = () => {
+      const v = $('clsName').value.trim();
+      if (!v) return;
+      cls.name = v;
+      const c = classes.find(x => x.id === clsId);
+      if (c) c.name = v;
+      drawClassSel();
+      saveClass();
+    };
+    $('delClassBtn').onclick = deleteClass;
+    $('pReplace').onclick = async () => {
+      const list = parseList($('paste').value);
+      if (!list.length) { ask('貼り付けた内容から名前が見つかりませんでした。'); return; }
+      if (cls.students.length &&
+          !await ask(list.length + '人の名簿に入れかえます。\n今の名簿（' + cls.students.length + '人）と席の調整の設定は消えます。よろしいですか？')) return;
+      addStudents(list, true);
+    };
+    $('pAppend').onclick = () => {
+      const list = parseList($('paste').value);
+      if (!list.length) { ask('貼り付けた内容から名前が見つかりませんでした。'); return; }
+      addStudents(list, false);
+    };
+    $('addOne').onclick = () => {
+      addStudents([{ no: '', name: '' }], false);
+      const inputs = document.querySelectorAll('input.nm');
+      if (inputs.length) inputs[inputs.length - 1].focus();
+    };
+    if ($('delAll')) $('delAll').onclick = async () => {
+      if (!await ask('名簿の ' + cls.students.length + '人を、ぜんぶ消します。\n席の調整の設定（はなす組など）も消えます。よろしいですか？')) return;
+      cls.students = [];
+      cls.apart = [];
+      cls.buddy = [];
+      cls.sample = false;
+      saveClass();
+      drawRoster();
+    };
+    $('sortNo').onclick = () => {
+      cls.students.sort((a, b) => (Number(a.no) || 9999) - (Number(b.no) || 9999));
+      saveClass();
+      drawRoster();
+    };
+    document.querySelectorAll('tr[data-id]').forEach(tr => {
+      const s = cls.students.find(x => x.id === tr.dataset.id);
+      tr.querySelector('.no').oninput = e => { s.no = e.target.value; saveClass(); };
+      tr.querySelector('.nm').oninput = e => { s.name = e.target.value; saveClass(); };
+      tr.querySelector('.kn').oninput = e => { s.kana = e.target.value; saveClass(); };
+      tr.querySelector('.sx').onchange = e => { s.sex = e.target.value; saveClass(); };
+      tr.querySelector('.del').onclick = () => {
+        cls.students = cls.students.filter(x => x !== s);
+        cls.apart = cls.apart.filter(p => p[0] !== s.id && p[1] !== s.id);
+        cls.buddy = (cls.buddy || []).filter(b => b.id !== s.id)
+          .map(b => ({ id: b.id, with: b.with.filter(w => w !== s.id) })).filter(b => b.with.length);
+        saveClass();
+        drawRoster();
+      };
+    });
+  }
+
+  /* ============================================================
+   * 🏫 教室（机の配置）
+   * ========================================================== */
+
+  function deskBar(pos, cols, cellW, gap) {
+    const w = Math.max(1, Math.round(cols / 3));
+    const off = { '左': 0, '真ん中': Math.floor((cols - w) / 2), '右': cols - w }[pos] || 0;
+    return '<div class="deskbar" style="padding-left:' + (off * (cellW + gap)) + 'px">' +
+           '<div class="desk" style="width:' + (w * (cellW + gap) - gap) + 'px">教　卓</div></div>';
+  }
+
+  function drawRoom() {
+    roomId = cls.roomId;   // 教室は「1クラスに1つ」。上で選んだクラスの教室を、そのまま出す
+    if (!rooms[roomId]) roomId = Object.keys(rooms)[0];
+    const r = rooms[roomId];
+    const desks = new Set(r.desks);
+    const others = classes.filter(c => c.id !== clsId);
+    const n = cls.students.length;
+    // 「席の調整」を開いているときだけ、席を固定した生徒の名前をこの図に出す（閉じているときは出さない）
+    const fixed = {};
+    if (adjustOpen) cls.students.forEach(s => { if (s.fixR && s.fixC) fixed[keyOf(s.fixR, s.fixC)] = s; });
+    let cells = '';
+    for (let i = 1; i <= r.rows; i++) {
+      for (let j = 1; j <= r.cols; j++) {
+        const k = keyOf(i, j), s = fixed[k];
+        cells += '<div class="cell' + (desks.has(k) ? ' d' : '') + (s ? ' fix' : '') + (picking && desks.has(k) ? ' pick' : '') +
+          '" data-k="' + k + '">' + (s ? esc(s.no) + '<br>' + esc(s.name) : '') + '</div>';
+      }
+    }
+    // 右の図のマスの大きさ（列が少ないときは大きく。64〜100px）
+    const cw = Math.max(64, Math.min(100, Math.floor(720 / r.cols) - 6));
+    $('main').innerHTML = `
+     <style>#roomGrid .cell { width: ${cw}px; height: ${Math.round(cw * 0.66)}px; font-size: ${cw > 80 ? 14 : 12}px; }</style>
+     <div class="st-grid rm-grid">
+      <div class="st-col">
+      <div class="st-card">
+      <h2>「${esc(cls.name)}」の教室</h2>
+      <div class="row">教室の名前：<b>${esc(r.name)}</b>
+        <button class="small" id="renameRoom">名前を変える</button></div>
+      ${others.length ? `<div class="row">ほかのクラスの机の配置を写す：
+        <select id="copyFrom">${others.map(c => '<option value="' + c.id + '">' + esc(c.name) + '</option>').join('')}</select>
+        <button class="small" id="copyFromBtn">この配置を写す</button></div>` : ''}
+      </div>
+
+      <div class="st-card">
+      <h2>机の配置</h2>
+      <div class="hint">右の図のマスをクリックすると、机を置いたり消したりできます。ドラッグすると、まとめて置けます。机のないマスは通路になります。</div>
+      <div class="row">
+        縦（行）<button class="small" id="rMinus">−</button><span class="num">${r.rows}</span><button class="small" id="rPlus">＋</button>
+        　横（列）<button class="small" id="cMinus">−</button><span class="num">${r.cols}</span><button class="small" id="cPlus">＋</button>
+        　<button class="small" id="allOn">全部に机を置く</button>
+        <button class="small" id="allOff">全部消す</button>
+      </div>
+      <div class="row">
+        教卓の位置（生徒から見て）：
+        ${['左', '真ん中', '右'].map(p => '<button class="small pos' + (r.deskPos === p ? ' on' : '') + '" data-p="' + p + '">' + p + '</button>').join('')}
+      </div>
+      <div class="row">
+        <b>机 ${r.desks.length}台</b>／生徒 ${n}人
+        ${r.desks.length < n ? '<span style="color:#b3261e;font-weight:bold">　机が足りません</span>' : ''}
+      </div>
+      </div>
+
+      <div class="st-card" id="secArea"></div>
+      </div>
+
+      <div class="rm-right">
+      <div class="roomwrap">
+        ${deskBar(r.deskPos, r.cols, cw, 6)}
+        ${picking ? '<div class="warn">「' + esc((cls.students.find(x => x.id === picking) || {}).name || '') + '」さんを座らせる席を、この図でクリックしてください。　<button class="small" id="cancelPick2">やめる</button></div>' : ''}
+        <div class="grid" id="roomGrid" style="grid-template-columns:repeat(${r.cols},${cw}px)">${cells}</div>
+      </div>
+      </div>
+     </div>
+    `;
+
+    $('renameRoom').onclick = async () => {
+      const name = await ask('教室の名前', true, r.name);
+      if (!name) return;
+      r.name = name; saveRoom(roomId); drawRoom();
+    };
+    // ほかのクラスの机の配置を、このクラスの教室に写す（写したあとは別々に変えられる）
+    if ($('copyFromBtn')) $('copyFromBtn').onclick = async () => {
+      const other = classes.find(c => c.id === $('copyFrom').value);
+      if (!await ask('「' + other.name + '」の机の配置を、「' + cls.name + '」の教室に写します。\n今の机の配置は上書きされます。よろしいですか？')) return;
+      const oc = await call('tGetClass', other.id);
+      const src = rooms[oc.roomId];
+      if (!src) { ask('写す教室が見つかりませんでした。'); return; }
+      r.rows = src.rows; r.cols = src.cols; r.desks = src.desks.slice(); r.deskPos = src.deskPos;
+      saveRoom(roomId); drawRoom();
+    };
+
+    const resize = (dr, dc) => {
+      r.rows = Math.min(15, Math.max(1, r.rows + dr));
+      r.cols = Math.min(15, Math.max(1, r.cols + dc));
+      r.desks = r.desks.filter(k => { const a = k.split('-').map(Number); return a[0] <= r.rows && a[1] <= r.cols; });
+      saveRoom(roomId); drawRoom();
+    };
+    $('rMinus').onclick = () => resize(-1, 0);
+    $('rPlus').onclick = () => resize(1, 0);
+    $('cMinus').onclick = () => resize(0, -1);
+    $('cPlus').onclick = () => resize(0, 1);
+    $('allOn').onclick = () => {
+      r.desks = [];
+      for (let i = 1; i <= r.rows; i++) for (let j = 1; j <= r.cols; j++) r.desks.push(keyOf(i, j));
+      saveRoom(roomId); drawRoom();
+    };
+    $('allOff').onclick = () => { r.desks = []; saveRoom(roomId); drawRoom(); };
+    document.querySelectorAll('button.pos').forEach(b => {
+      b.onclick = () => { r.deskPos = b.dataset.p; saveRoom(roomId); drawRoom(); };
+    });
+
+    // クリック・ドラッグで机を置く／消す
+    let painting = null;
+    const setCell = el => {
+      const k = el.dataset.k;
+      const has = r.desks.indexOf(k) >= 0;
+      if (painting && !has) r.desks.push(k);
+      if (!painting && has) r.desks = r.desks.filter(x => x !== k);
+      el.classList.toggle('d', painting);
+    };
+    document.querySelectorAll('#roomGrid .cell').forEach(el => {
+      el.onpointerdown = e => {
+        e.preventDefault();
+        // 「席を選ぶ」の途中なら、机を置く・消すのではなく、その席に固定する
+        if (picking) {
+          if (r.desks.indexOf(el.dataset.k) < 0) return;
+          const [rr, cc] = el.dataset.k.split('-').map(Number);
+          cls.students.forEach(s => { if (s.fixR === rr && s.fixC === cc) { s.fixR = 0; s.fixC = 0; } }); // 前にそこを固定していた人は解除
+          const s = cls.students.find(x => x.id === picking);
+          if (s) { s.fixR = rr; s.fixC = cc; }
+          picking = null;
+          saveClass(); drawRoom();
+          return;
+        }
+        painting = r.desks.indexOf(el.dataset.k) < 0;
+        setCell(el);
+      };
+      el.onpointerenter = () => { if (painting !== null) setCell(el); };
+    });
+    document.onpointerup = () => {
+      if (painting !== null) { painting = null; saveRoom(roomId); drawRoom(); }
+    };
+    if ($('cancelPick2')) $('cancelPick2').onclick = () => { picking = null; drawRoom(); };
+    drawSecret();
+  }
+
+  /* ============================================================
+   * 🤫 こっそり設定
+   * ========================================================== */
+  function curRoom() { return rooms[cls.roomId]; }
+
+  // はなす組の「はなし方」の選択肢
+  function apOpts(v) {
+    return [[1, 'となりにしない（まわり1マス）'], [2, 'まわり2マスに入れない'], [3, 'まわり3マスに入れない'],
+      [4, 'まわり4マスに入れない'], [10, '左端と右端（左右にいちばん離す）'],
+      [11, '一番前と一番後ろ（前後にいちばん離す）'], [9, 'すみとすみ（ななめ向かいにいちばん離す）']]
+      .map(([k, t]) => '<option value="' + k + '"' + (k === v ? ' selected' : '') + '>' + t + '</option>').join('');
+  }
+
+  // 「席の調整」は「教室の設定」タブの下の欄（#secArea）にかく
+  const secBox = () => $('secArea') || $('main');
+  const redrawAdj = () => (tab === 'room' ? drawRoom() : drawSecret());
+  function drawSecret() {
+    // ふだんは中身を隠しておく（電子黒板などに映っていても見えないように）
+    if (!adjustOpen) {
+      secBox().innerHTML = `
+        <h2>🔧 席の調整</h2>
+        <div class="row"><button class="primary" id="openAdjust">👁 内容を表示する</button></div>
+        <div class="hint">押すと設定の内容が表示されます。ほかのタブに移るか、5分たつと自動でまた閉じます。</div>`;
+      $('openAdjust').onclick = () => {
+        adjustOpen = true;
+        clearTimeout(adjustTimer);
+        adjustTimer = setTimeout(() => { adjustOpen = false; picking = null; if (tab === 'room') redrawAdj(); }, 5 * 60 * 1000);
+        redrawAdj();
+      };
+      return;
+    }
+    cls.buddy = cls.buddy || [];
+    const r = curRoom();
+    if (!r) { secBox().innerHTML = '<p>先に、上で机を置いてください。</p>'; return; }
+    const desks = new Set(r.desks);
+    const fixed = {};
+    cls.students.forEach(s => { if (s.fixR && s.fixC) fixed[keyOf(s.fixR, s.fixC)] = s; });
+    const deskRows = Array.from(new Set(r.desks.map(k => Number(k.split('-')[0])))).sort((a, b) => a - b);
+
+    const frontOpts = s => ['<option value="0">しない</option>']
+      .concat(deskRows.map((_, i) => '<option value="' + (i + 1) + '"' + (s.front === i + 1 ? ' selected' : '') + '>' +
+        (i === 0 ? '1行目' : (i + 1) + '行目まで') + '</option>')).join('');
+    const deskCols = Array.from(new Set(r.desks.map(k => Number(k.split('-')[1])))).sort((a, b) => a - b);
+    const sideOpts = s => ['<option value="0">しない</option>']
+      .concat(deskCols.map((_, i) => '<option value="' + (i + 1) + '"' + (s.side === i + 1 ? ' selected' : '') + '>' +
+        (i === 0 ? '左端の列' : '左から' + (i + 1) + '列目まで') + '</option>'))
+      .concat(deskCols.map((_, i) => '<option value="' + -(i + 1) + '"' + (s.side === -(i + 1) ? ' selected' : '') + '>' +
+        (i === 0 ? '右端の列' : '右から' + (i + 1) + '列目まで') + '</option>')).join('');
+    const nameOf = id => { const s = cls.students.find(x => x.id === id); return s ? s.no + ' ' + s.name : '？'; };
+    const studentOpts = cls.students.map(s => '<option value="' + s.id + '">' + esc(s.no + ' ' + s.name) + '</option>').join('');
+
+    secBox().innerHTML = `
+      <div class="row"><button id="closeAdjust">🙈 閉じる</button>
+        <span class="hint">ここで決めたことは、「本番」には出ません。</span></div>
+
+      <div class="hint">席を固定した生徒は、右の机の図に赤く出ます（ここを開いているときだけ）。</div>
+
+      <h2>一人ひとりの設定</h2>
+      <div class="hint">「前の方の席」は、視力などで前に座らせたい生徒に使います。「左右の列」は、窓側・廊下側などに座らせたい生徒に使います（黒板に向かって左・右。どちらもその範囲の中でランダム）。「席を固定」は、決まった席に座らせます。</div>
+      <table>
+        <tr><th>番号</th><th>氏名</th><th>前の方の席</th><th>左右の列</th><th>席を固定</th></tr>
+        ${cls.students.map(s => `
+          <tr data-id="${s.id}">
+            <td>${esc(s.no)}</td><td>${esc(s.name)}</td>
+            <td><select class="front">${frontOpts(s)}</select></td>
+            <td><select class="side">${sideOpts(s)}</select></td>
+            <td>${s.fixR && s.fixC
+              ? '<b>' + s.fixR + '行' + s.fixC + '列</b> <button class="small fixOff">解除</button>'
+              : '<button class="small fixOn">席を選ぶ</button>'}</td>
+          </tr>`).join('')}
+      </table>
+
+      <h2>はなす組</h2>
+      <div class="row">
+        <select id="apA">${studentOpts}</select> と <select id="apB">${studentOpts}</select> を
+        <select id="apLv">${apOpts(1)}</select>
+        <button class="primary" id="apAdd">＋ 追加</button>
+      </div>
+      ${cls.apart.length ? '<table>' + cls.apart.map((p, i) =>
+        '<tr><td>' + esc(nameOf(p[0])) + '</td><td>↔</td><td>' + esc(nameOf(p[1])) + '</td>' +
+        '<td><select class="apLv" data-i="' + i + '">' + apOpts(p[2] || 1) + '</select></td>' +
+        '<td><button class="small danger apDel" data-i="' + i + '">消す</button></td></tr>').join('') + '</table>'
+        : '<p class="hint">まだありません。</p>'}
+      <div class="hint">「まわり○マス」は、前後・左右・ななめに○マス以内の席には入れない、という意味です（通路のマスも1マスと数えます）。<br>
+        マスを大きくするほど、条件を満たす席順が見つかりにくくなります。下の「ためしに席替え」で確かめてください。</div>
+      <h2>ペアワークの相手</h2>
+      <div class="hint">机のある列を左から数えて、1番目と2番目、3番目と4番目…の2人がペアになります（通路の列は数えません）。<br>
+        相手を2人以上入れると、そのうちのだれかがペアになります。</div>
+      <div class="row">
+        <select id="bdA">${studentOpts}</select> のペアを <select id="bdB">${studentOpts}</select> にする
+        <button class="primary" id="bdAdd">＋ 追加</button>
+      </div>
+      ${cls.buddy.length ? cls.buddy.map((b, i) =>
+        '<div class="bdRow"><b>' + esc(nameOf(b.id)) + '</b><span>のペア →</span>' +
+        b.with.map((w, j) => '<span class="bdChip">' + esc(nameOf(w)) +
+          ' <button class="small bdOff" data-i="' + i + '" data-j="' + j + '" title="はずす">×</button></span>').join('<span>か</span>') +
+        '<button class="small danger bdDel" data-i="' + i + '">消す</button></div>').join('')
+        : '<p class="hint">まだありません。</p>'}
+
+      <label class="chk"><input type="checkbox" id="diag" ${cls.settings.diagonal ? 'checked' : ''}> 「となりにしない（まわり1マス）」のときは、ななめも「となり」とみなす</label>
+
+      <h2>ためしに席替え</h2>
+      <div class="hint">ここの設定とみんなの希望で、ちゃんと席が決まるかを確かめます（結果は保存されません）。うまくいかないときは理由が出ます。</div>
+      <div class="row"><button class="orange" id="testBtn">ためしに席替えする</button></div>
+      <div id="testOut"></div>
+    `;
+
+    $('closeAdjust').onclick = () => { adjustOpen = false; picking = null; clearTimeout(adjustTimer); redrawAdj(); };
+    document.querySelectorAll('tr[data-id]').forEach(tr => {
+      const s = cls.students.find(x => x.id === tr.dataset.id);
+      tr.querySelector('.front').onchange = e => { s.front = Number(e.target.value); saveClass(); };
+      tr.querySelector('.side').onchange = e => { s.side = Number(e.target.value); saveClass(); };
+      const on = tr.querySelector('.fixOn');
+      const off = tr.querySelector('.fixOff');
+      if (on) on.onclick = () => { picking = s.id; redrawAdj(); $('roomGrid').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+      if (off) off.onclick = () => { s.fixR = 0; s.fixC = 0; saveClass(); redrawAdj(); };
+    });
+    $('apAdd').onclick = () => {
+      const a = $('apA').value, b = $('apB').value, lv = Number($('apLv').value);
+      if (!a || !b || a === b) { ask('ちがう2人を選んでください。'); return; }
+      if ((cls.buddy || []).some(x => (x.id === a && x.with.indexOf(b) >= 0) || (x.id === b && x.with.indexOf(a) >= 0))) {
+        ask('この2人は「ペアワークの相手」に入っています。先にそちらから消してください。'); return;
+      }
+      const same = cls.apart.find(p => (p[0] === a && p[1] === b) || (p[0] === b && p[1] === a));
+      if (same) same[2] = lv;   // もう入っている組は、はなし方だけ変える
+      else cls.apart.push([a, b, lv]);
+      saveClass(); redrawAdj();
+    };
+    document.querySelectorAll('.apLv').forEach(sel => {
+      sel.onchange = () => { cls.apart[Number(sel.dataset.i)][2] = Number(sel.value); saveClass(); };
+    });
+    document.querySelectorAll('.apDel').forEach(b => {
+      b.onclick = () => { cls.apart.splice(Number(b.dataset.i), 1); saveClass(); redrawAdj(); };
+    });
+    $('bdAdd').onclick = () => {
+      const a = $('bdA').value, b = $('bdB').value;
+      if (!a || !b || a === b) { ask('ちがう2人を選んでください。'); return; }
+      if (cls.apart.some(p => (p[0] === a && p[1] === b) || (p[0] === b && p[1] === a))) {
+        ask('この2人は「はなす組」に入っています。先に「はなす組」から消してください。'); return;
+      }
+      const row = cls.buddy.find(x => x.id === a);
+      if (row) { if (row.with.indexOf(b) < 0) row.with.push(b); }   // 同じ人の行に「か」で足す
+      else cls.buddy.push({ id: a, with: [b] });
+      saveClass(); redrawAdj();
+    };
+    document.querySelectorAll('.bdOff').forEach(btn => {
+      btn.onclick = () => {
+        const row = cls.buddy[Number(btn.dataset.i)];
+        row.with.splice(Number(btn.dataset.j), 1);
+        if (!row.with.length) cls.buddy.splice(Number(btn.dataset.i), 1);
+        saveClass(); redrawAdj();
+      };
+    });
+    document.querySelectorAll('.bdDel').forEach(btn => {
+      btn.onclick = () => { cls.buddy.splice(Number(btn.dataset.i), 1); saveClass(); redrawAdj(); };
+    });
+    $('diag').onchange = e => { cls.settings.diagonal = e.target.checked; saveClass(); };
+    $('testBtn').onclick = async () => {
+      $('testOut').innerHTML = '<p>確かめています…</p>';
+      clearTimeout(saveTimer);
+      await call('tSaveClass', clsId, cls);   // 今の設定を保存してから確かめる
+      const res = await call('tTest', clsId);
+      if (!res.ok) {
+        $('testOut').innerHTML = '<div class="warn">⚠ ' + esc(res.message) + '</div>';
+        return;
+      }
+      $('testOut').innerHTML = (res.note ? '<div class="warn">' + esc(res.note) + '</div>' : '<p style="color:#2e7d32;font-weight:bold">✓ 席が決まりました（例）</p>') +
+        seatChart(curRoom(), res.cells, false, 'big');
+    };
+  }
+
+  /* ---------- 座席の図（結果） ---------- */
+  /* ============================================================
+   * 🖨 座席表の印刷（A4・教卓の絵・番号・ふりがな・名前・性別）
+   * ========================================================== */
+  function printSeatHTML(o) {
+    // o = { rows, cols, desks:['行-列'…], deskPos, cells:[{r,c,no,name,kana,sex}], flip, title }
+    const esc2 = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    const zen = s => String(s || '').trim().replace(/\s+/g, '　');   // 苗字と名前の間を全角スペースに
+    const usedC = new Set(o.desks.map(k => Number(k.split('-')[1])));
+    const usedR = new Set(o.desks.map(k => Number(k.split('-')[0])));
+    const landscape = o.cols >= 8 && o.cols > o.rows;
+    const W = landscape ? 275 : 188;                 // 印刷できる幅（mm）（線が切れないよう少し小さめ）
+    const H = landscape ? 190 : 277;                 // 印刷できる高さ（mm）
+    const foot = 34;                                 // 教卓・タイトルの分（mm）
+    const cu = [], ru = [];
+    for (let c = 1; c <= o.cols; c++) cu.push(usedC.has(c) ? 1 : 0.3); // 通路は細く
+    for (let r = 1; r <= o.rows; r++) ru.push(usedR.has(r) ? 1 : 0.3);
+    if (o.flip) { cu.reverse(); ru.reverse(); }
+    const unitW = W / cu.reduce((a, b) => a + b, 0);
+    const unitH = Math.min(46, (H - foot) / ru.reduce((a, b) => a + b, 0));
+    // 性別の欄：o.sexMark が 'なし' なら欄ごと消す。'男女' なら M→男、F→女 と書く
+    const sexMark = o.sexMark || 'MF';
+    const showSex = sexMark !== 'なし' && o.cells.some(x => x.sex);
+    const sexText = s => sexMark === '男女' ? ({ M: '男', F: '女' }[s] || s || '') : (s || '');
+    const showKana = o.cells.some(x => x.kana);
+    const sexW = showSex ? 4.5 : 0;
+    const map = {};
+    o.cells.forEach(x => (map[x.r + '-' + x.c] = x));
+    const deskSet = new Set(o.desks);
+
+    let seats = '';
+    for (let i = 0; i < o.rows; i++) {
+      for (let j = 0; j < o.cols; j++) {
+        const r = o.flip ? o.rows - i : i + 1;
+        const c = o.flip ? o.cols - j : j + 1;
+        const k = r + '-' + c;
+        const x = map[k];
+        if (!deskSet.has(k) || !x) { seats += '<div></div>'; continue; }
+        const w = unitW - sexW - 3;
+        const h = unitH;
+        const nm = zen(String(x.name || '').replace(/\(ｻﾝﾌﾟﾙ\)$/, '')), kn = zen(x.kana);   // 見本の印は印刷しない
+        const nameF = Math.min(h * 0.26, w / Math.max(nm.length, 5));   // 5文字までは同じ大きさ（長い名前だけ小さく）
+        const kanaF = Math.min(h * 0.11, w / Math.max(kn.length, 8));   // 8文字までは同じ大きさ
+        seats += '<div class="ps-seat">' +
+          '<div class="ps-no" style="font-size:' + Math.min(h * 0.17, 7) + 'mm">' + esc2(x.no) + '</div>' +
+          '<div class="ps-body">' +
+            (showSex ? '<div class="ps-sex">' + esc2(sexText(x.sex)) + '</div>' : '') +
+            '<div class="ps-names">' +
+              (showKana ? '<div class="ps-kana" style="font-size:' + kanaF + 'mm">' + esc2(kn) + '</div>' : '') +
+              '<div class="ps-name" style="font-size:' + nameF + 'mm">' + esc2(nm) + '</div>' +
+            '</div></div></div>';
+      }
+    }
+    const flipPos = { '左': '右', '真ん中': '真ん中', '右': '左' };
+    const pos = o.flip ? flipPos[o.deskPos] : o.deskPos;
+    const desk = '<svg class="ps-desk" viewBox="0 0 120 50" width="48mm" height="20mm">' +
+      '<polygon points="12,2 108,2 120,22 0,22" fill="#d9a46b"/>' +
+      '<rect x="0" y="22" width="120" height="4" fill="#f2d9bd"/>' +
+      '<rect x="10" y="26" width="100" height="24" fill="#a87034"/></svg>';
+    const title = o.title ? '<div class="ps-title">' + esc2(o.title) + '</div>' : '';   // 見出しなしなら枠ごと出さない
+    // 教卓とタイトルの並び（教卓が左にあるときはタイトルを右に）
+    const slotOf = { '左': 0, '真ん中': 1, '右': 2 };
+    const slot = pos in slotOf ? slotOf[pos] : 1;
+    const parts = ['', '', ''];
+    parts[slot] = desk;
+    parts[slot === 0 ? 2 : 0] = title;
+    const deskRow = '<div class="ps-foot">' + parts.map((p, i) =>
+      '<div style="text-align:' + ['left', 'center', 'right'][i] + '">' + p + '</div>').join('') + '</div>';
+    const grid = '<div class="ps-grid" style="grid-template-columns:' + cu.map(u => (u * unitW).toFixed(2) + 'mm').join(' ') +
+      ';grid-template-rows:' + ru.map(u => (u * unitH).toFixed(2) + 'mm').join(' ') + '">' + seats + '</div>';
+    return {
+      landscape: landscape,
+      html: '<div class="ps-page" style="width:' + W + 'mm">' + (o.flip ? grid + deskRow : deskRow + grid) + '</div>',
+    };
+  }
+
+  function printSeats(o) {
+    const p = printSeatHTML(o);
+    $('printArea').innerHTML = p.html;
+    // 用紙の余白を0にすると、ブラウザが上下に入れる日付・URLが出なくなる（余白は #printArea の内側でとる）
+    $('pageStyle').textContent = '@page { size: A4 ' + (p.landscape ? 'landscape' : 'portrait') + '; margin: 0; }';
+    setTimeout(() => window.print(), 150);
+  }
+
+  // 印刷の見出しを作る。head に入っている文字だけ使う（C=クラス名、D=日付、W=「席替え」または「出席番号順」）
+  function makeHead(name, date, head, order) {
+    head = head == null ? 'CDW' : head;
+    const back = [head.indexOf('D') >= 0 ? String(date || '').trim() : '',
+                  head.indexOf('W') >= 0 ? (order ? '出席番号順' : '席替え') : ''].filter(s => s).join(' ');
+    return [head.indexOf('C') >= 0 ? name : '', back].filter(s => s).join('　');
+  }
+  function dateOf(time) {   // '2026/12/03 …' → '12/3'（なければ今日）
+    const m = String(time || '').match(/\d{4}\/(\d{2})\/(\d{2})/);
+    const d = new Date();
+    return m ? Number(m[1]) + '/' + Number(m[2]) : (d.getMonth() + 1) + '/' + d.getDate();
+  }
+
+  function seatChart(r, list, flip, size) {
+    const map = {};
+    list.forEach(x => (map[keyOf(x.r, x.c)] = x));
+    const desks = new Set(r.desks);
+    const W = size === 'big' ? 96 : 64;
+    let cells = '';
+    for (let i = 0; i < r.rows; i++) {
+      for (let j = 0; j < r.cols; j++) {
+        const rr = flip ? r.rows - i : i + 1;
+        const cc = flip ? r.cols - j : j + 1;
+        const k = keyOf(rr, cc);
+        const x = map[k];
+        cells += '<div class="cell' + (desks.has(k) ? ' d' : ' nodesk') + '" style="cursor:default">' +
+                 (x ? '<span><small>' + esc(x.no) + '</small><br><b>' + esc(String(x.name || '').replace(/\(ｻﾝﾌﾟﾙ\)$/, '')) + '</b></span>' : '') + '</div>';
+      }
+    }
+    const flipPos = { '左': '右', '真ん中': '真ん中', '右': '左' };
+    const bar = deskBar(flip ? flipPos[r.deskPos] : r.deskPos, r.cols, W, 6);
+    return '<div class="roomwrap">' + (flip ? '' : bar) +
+      '<div class="grid ' + (size || '') + '" style="grid-template-columns:repeat(' + r.cols + ',' + W + 'px)">' + cells + '</div>' +
+      (flip ? bar : '') + '</div>';
+  }
+
+  /* ============================================================
+   * 🎬 席替えの設定
+   * ========================================================== */
+  function drawSettings() {
+    const st = cls.settings;
+    $('main').innerHTML = `
+     <div class="st-grid">
+      <div class="st-col">
+      <div class="st-card">
+      <h2>希望のエリア（「希望を聞く」で使います）</h2>
+      <div class="row">前エリア：前から
+        <button class="small" id="fMinus">−</button><span class="num">${st.frontN}</span><button class="small" id="fPlus">＋</button> 行目まで</div>
+      <div class="row">後ろエリア：後ろから
+        <button class="small" id="bMinus">−</button><span class="num">${st.backN}</span><button class="small" id="bPlus">＋</button> 行目まで</div>
+      <div class="row">左の列エリア：左から
+        <button class="small" id="lMinus">−</button><span class="num">${st.leftN || 1}</span><button class="small" id="lPlus">＋</button> 列目まで</div>
+      <div class="row">右の列エリア：右から
+        <button class="small" id="rMinus">−</button><span class="num">${st.rightN || 1}</span><button class="small" id="rPlus">＋</button> 列目まで</div>
+      <div class="hint">左・右は、黒板に向かって（生徒から見て）の左・右です。机のない行・列（通路）は数えません。</div>
+      </div>
+
+      <div class="st-card">
+      <h2>席替えのルール・希望</h2>
+      <label class="chk"><input type="checkbox" id="avoid" ${st.avoidSame ? 'checked' : ''}> 前回と同じ席にしない</label>
+      <div class="row"><button class="danger" id="clearPrefs">みんなの希望（前・後ろ・左・右・席の指定）をぜんぶ消す</button></div>
+      <div class="hint">希望を聞きなおすときに使います。「席の調整」の設定は消えません。</div>
+      </div>
+
+      <div class="st-card">
+      <h2>発表スピード（②テンポよく・③一人ずつ）</h2>
+      <div class="row"><span data-step="spd" data-d="-1">🐢 ゆっくり</span>
+        <input type="range" id="spd" min="0.5" max="2" step="0.25" value="${st.speed || 1}" style="accent-color:#ff6b3d">
+        <span data-step="spd" data-d="1">はやい 🐇</span>　<b id="spdVal"></b></div>
+      <div class="hint">「本番」は、この速さから始まります。発表の途中でも、「本番」のスライドバーで変えられます。</div>
+      </div>
+
+      <div class="st-card">
+      <h2>「本番」に出す名前</h2>
+      <div class="row">
+        ${['フルネーム', '苗字だけ', '名前だけ'].map(m => '<button class="nm' + (st.nameMode === m ? ' on' : '') + '" data-m="' + m + '">' + m + '</button>').join('')}
+      </div>
+      <div class="hint">同じ苗字の人がいるときは、名前の最初の文字もつけて表示します。「本番」のボタンでも切りかえられます。</div>
+      </div>
+      </div>
+
+      <div class="st-col">
+      <div class="fx" id="fxBox">
+      <div class="fx-head"><div class="fx-title">🎬 演出設定（③一人ずつのとき）</div>
+        <div class="fx-now" id="fxNow">今の設定：入れかえチャンス ${st.dondenMin ?? 0}〜${st.dondenMax ?? 5}回　／　大どんでん返し ③${st.bigRate ?? 30}%・②${st.bigRate2 ?? (st.big2 ? (st.bigRate ?? 30) : 0)}%　／　フェイント ${st.fakeRate ?? 25}%</div></div>
+      <div class="fx-in">
+      <h3>入れかえチャンス</h3>
+      <div class="row">1回の席替えで
+        <select id="dMin">${[0,1,2,3,4,5].map(v => '<option' + ((st.dondenMin ?? 0) === v ? ' selected' : '') + '>' + v + '</option>').join('')}</select> 回 〜
+        <select id="dMax">${[0,1,2,3,4,5].map(v => '<option' + ((st.dondenMax ?? 5) === v ? ' selected' : '') + '>' + v + '</option>').join('')}</select> 回（ランダム）</div>
+      <div class="hint">一度決まった2人の名前が浮き上がり、入れかわる（または、入れかわると見せかけてそのまま）演出です。なるべく離れた席の2人が選ばれます。0回〜0回にすると、大どんでん返しも起きません。</div>
+
+      <h3>大どんでん返し</h3>
+      <div class="row">③一人ずつでの確率
+        <input type="range" id="bigRate" min="0" max="50" step="5" value="${st.bigRate ?? 30}" style="width:240px;accent-color:#ffb300">
+        <b id="bigRateVal"></b></div>
+      <div class="hint">入れかえチャンスの1つが特別な「大どんでん返し」に変わる確率です（最大50%）。画面が止まって真っ暗になり、5〜10人（なるべく離れた席の人どうし）がいっせいに入れかわります。</div>
+      <div class="row">②テンポよくでの確率
+        <input type="range" id="bigRate2" min="0" max="50" step="5" value="${st.bigRate2 ?? (st.big2 ? (st.bigRate ?? 30) : 0)}" style="width:240px;accent-color:#ffb300">
+        <b id="bigRate2Val"></b></div>
+      <div class="hint">②では、最後の5人のどこか、または「席替え完了！」のあとで出ます。0%なら出ません。</div>
+      <div class="row"><button class="primary" id="demoBig">🎬 大どんでん返しを今すぐ試す</button></div>
+      <div class="hint">「本番」が新しいタブで開きます。②テンポよく・③一人ずつで、「席替え完了！」のあとに必ず大どんでん返しが出ます。お試しの結果は保存されません（今の座席表・希望・席替えの記録は変わりません）。</div>
+
+      <h3>フェイント</h3>
+      <div class="row">出る確率
+        <input type="range" id="fkAll" min="0" max="100" step="5" value="${st.fakeRate ?? 25}" style="width:240px;accent-color:#ff6b3d">
+        <b id="fkAllVal"></b></div>
+      <div class="row">そのうち
+        <span style="color:#8a5a00;font-weight:bold" data-step="fkFar" data-d="-1">途中で引き返す</span>
+        <input type="range" id="fkFar" min="0" max="100" step="5" value="${st.fakeFarRate ?? 50}" style="width:160px;accent-color:#2f6fd6">
+        <span style="color:#2f6fd6;font-weight:bold" data-step="fkFar" data-d="1">ちがう席まで行く</span></div>
+      <div class="row"><b id="fkFarVal" style="font-size:14px"></b></div>
+      <div class="hint">どれも席替えの結果は変わりません。「本番」は、この設定から始まります（「本番」の「🎬 設定」で、その場でも変えられます）。</div>
+      </div>
+      </div>
+      </div>
+     </div>
+    `;
+    const step = (k, d) => { st[k] = Math.min(15, Math.max(1, (st[k] || 1) + d)); saveClass(); drawSettings(); };
+    $('fMinus').onclick = () => step('frontN', -1);
+    $('fPlus').onclick = () => step('frontN', 1);
+    $('bMinus').onclick = () => step('backN', -1);
+    $('bPlus').onclick = () => step('backN', 1);
+    $('demoBig').onclick = () => {
+      const u = $('boardLink').href;
+      window.open(u + (u.indexOf('?') >= 0 ? '&' : '?') + 'demo=endbig', '_blank');
+    };
+    $('lMinus').onclick = () => step('leftN', -1);
+    $('lPlus').onclick = () => step('leftN', 1);
+    $('rMinus').onclick = () => step('rightN', -1);
+    $('rPlus').onclick = () => step('rightN', 1);
+    const spdLabel = v => (Number(v) === 1 ? 'ふつう（1倍）' : Number(v) + '倍');
+    $('spdVal').textContent = spdLabel(st.speed || 1);
+    $('spd').oninput = e => { $('spdVal').textContent = spdLabel(e.target.value); };
+    $('spd').onchange = e => { st.speed = Number(e.target.value); saveClass(); };
+    $('dMin').onchange = e => { st.dondenMin = Number(e.target.value); if ((st.dondenMax ?? 5) < st.dondenMin) st.dondenMax = st.dondenMin; saveClass(); drawSettings(); };
+    $('dMax').onchange = e => { st.dondenMax = Number(e.target.value); if ((st.dondenMin ?? 0) > st.dondenMax) st.dondenMin = st.dondenMax; saveClass(); drawSettings(); };
+    const fkShow = () => {
+      const all = Number($('fkAll').value), far = Number($('fkFar').value);
+      $('fkAllVal').textContent = all + '%' + (all > 0 ? '（約' + Math.round(100 / all * 10) / 10 + '回に1回）' : '（出ない）');
+      $('fkFarVal').textContent = 'ちがう席まで行く ' + far + '%（全体の約' + Math.round(all * far / 100) + '%）　／　途中で引き返す ' + (100 - far) + '%（全体の約' + Math.round(all * (100 - far) / 100) + '%）';
+    };
+    fkShow();
+    $('fkAll').oninput = fkShow;
+    $('fkFar').oninput = fkShow;
+    const fxNow = () => { $('fxNow').textContent = '今の設定：入れかえチャンス ' + (st.dondenMin ?? 0) + '〜' + (st.dondenMax ?? 5) +
+      '回　／　大どんでん返し ③' + (st.bigRate ?? 30) + '%・②' + Number($('bigRate2').value) + '%　／　フェイント ' + (st.fakeRate ?? 25) + '%'; };
+    const big2Label = () => { const v = Number($('bigRate2').value);
+      $('bigRate2Val').textContent = v === 0 ? '0%（出ない）' : v + '%（約' + Math.round(100 / v * 10) / 10 + '回に1回）'; };
+    big2Label();
+    $('bigRate2').oninput = big2Label;
+    $('bigRate2').onchange = e => { st.bigRate2 = Number(e.target.value); delete st.big2; saveClass(); fxNow(); };
+    $('fkAll').onchange = e => { st.fakeRate = Number(e.target.value); saveClass(); fxNow(); };
+    $('fkFar').onchange = e => { st.fakeFarRate = Number(e.target.value); saveClass(); };
+    $('avoid').onchange = e => { st.avoidSame = e.target.checked; saveClass(); };
+    const bigLabel = () => {
+      const v = Number($('bigRate').value);
+      $('bigRateVal').textContent = v === 0 ? '0%（出ない）' : v + '%（約' + Math.round(100 / v * 10) / 10 + '回に1回）';
+    };
+    bigLabel();
+    $('bigRate').oninput = bigLabel;
+    $('bigRate').onchange = e => { st.bigRate = Number(e.target.value); saveClass(); fxNow(); };
+    document.querySelectorAll('button.nm').forEach(b => {
+      b.onclick = () => { st.nameMode = b.dataset.m; saveClass(); drawSettings(); };
+    });
+    $('clearPrefs').onclick = async () => {
+      if (!await ask('みんなの希望をぜんぶ消しますか？')) return;
+      await call('tClearPrefs', clsId);
+      cls.prefs = {};
+      status('希望を消しました ✓');
+    };
+  }
+
+  /* ============================================================
+   * 🪑 座席表（最新の結果）
+   * ========================================================== */
+  let printDate = { key: '', text: '' };   // 印刷の見出しの日付（その場で書きかえられる。保存はしない）
+  let orderPreview = null;   // 出席番号順の座席を「見るだけ」で表示しているとき { cells, right }
+  function drawResult() {
+    if (orderPreview && orderPreview.clsId !== clsId) orderPreview = null;
+    const res = orderPreview
+      ? { cells: orderPreview.cells, time: orderPreview.right ? '右前から' : '左前から', order: true, roomId: cls.roomId }
+      : cls.result;
+    const sexMark = cls.settings.sexMark || 'MF';
+    const head = typeof cls.settings.printHead === 'string' ? cls.settings.printHead : 'CDW';
+    const dKey = clsId + '|' + (res ? (res.order ? 'order' : res.time) : '');
+    if (printDate.key !== dKey) printDate = { key: dKey, text: dateOf(res && !res.order ? res.time : '') };
+    const pDate = printDate.text;
+    const headPrev = makeHead(cls.name, pDate, head, res && res.order);
+    // 右がわのボタンの欄（表示の向き・印刷・出席番号順）
+    const side = `
+      <aside class="rs-side noprint">
+        ${res ? `
+        <div class="rs-card">
+          <div class="rs-h">👀 表示の向き</div>
+          <div class="rs-2">
+            <button class="rs-btn${resultFlip ? '' : ' on'}" data-view="0">生徒から見た図</button>
+            <button class="rs-btn${resultFlip ? ' on' : ''}" data-view="1">教卓から見た図</button>
+          </div>
+        </div>
+        <div class="rs-card">
+          <div class="rs-h">🖨 印刷</div>
+          <div class="rs-2">
+            <button class="rs-btn print pr" data-flip="0">生徒から見た図</button>
+            <button class="rs-btn print pr" data-flip="1">教卓から見た図</button>
+          </div>
+          <div class="rs-sub">性別の欄</div>
+          <div class="rs-3">
+            ${[['MF', 'M・F'], ['男女', '男・女'], ['なし', '出さない']].map(([v, l]) =>
+              '<button class="rs-btn small sexm' + (sexMark === v ? ' on' : '') + '" data-v="' + v + '">' + l + '</button>').join('')}
+          </div>
+          <div class="rs-sub">教卓の横の見出しに入れるもの</div>
+          <div class="rs-3">
+            ${[['C', 'クラス名'], ['D', '日付'], ['W', res.order ? '出席番号順' : '席替え']].map(([v, l]) =>
+              '<button class="rs-btn small phd' + (head.indexOf(v) >= 0 ? ' on' : '') + '" data-v="' + v + '">' + l + '</button>').join('')}
+          </div>
+          ${head.indexOf('D') >= 0 ? `<div class="rs-date">日付 <input id="phDate" value="${esc(pDate)}" maxlength="20"> <button class="rs-btn small" id="phDateReset">もとにもどす</button></div>` : ''}
+          <div class="rs-prev">${headPrev ? '見出し：<span>' + esc(headPrev) + '</span>' : '見出しは出しません'}</div>
+          <div class="rs-hint">日付は印刷のときだけ変わります（席替えの記録は変わりません）。性別の欄と見出しの選び方は、「本番」から印刷するときも同じになります。</div>
+        </div>` : ''}
+        <div class="rs-card">
+          <div class="rs-h">📋 出席番号順の座席</div>
+          <div class="rs-2">
+            <button class="rs-btn ord${orderPreview && !orderPreview.right ? ' on' : ''}" data-right="0">左前から</button>
+            <button class="rs-btn ord${orderPreview && orderPreview.right ? ' on' : ''}" data-right="1">右前から</button>
+          </div>
+          ${orderPreview ? '<button class="rs-btn back" id="ordBack">↩ 最新の座席表にもどる</button>' : ''}
+          <div class="rs-hint">生徒から見た向きで、前から後ろへ1列ずつ。見る・印刷するだけで、席替えの結果は変わりません。</div>
+        </div>
+      </aside>`;
+    const r = res ? (rooms[res.roomId] || curRoom()) : null;
+    $('main').innerHTML = `
+      <div class="rs-wrap">
+        <div class="rs-main">
+          ${res
+            ? `<h2>${esc(cls.name)}　${res.order ? '出席番号順の座席表' : '座席表'}（${esc(res.time)}）　${resultFlip ? '教卓から見た図' : '生徒から見た図'}</h2>
+               ${seatChart(r, res.cells, resultFlip, 'big')}`
+            : '<p>まだ席替えをしていません。「本番」で席替えをすると、ここに結果が出ます。<br>右の「出席番号順の座席」から、出席番号順の座席を見たり印刷したりできます。</p>'}
+        </div>
+        ${side}
+      </div>
+    `;
+    document.querySelectorAll('button[data-view]').forEach(b => {
+      b.onclick = () => { resultFlip = b.dataset.view === '1'; drawResult(); };
+    });
+    document.querySelectorAll('button.sexm').forEach(b => {
+      b.onclick = () => { cls.settings.sexMark = b.dataset.v; saveClass(); drawResult(); };
+    });
+    document.querySelectorAll('button.phd').forEach(b => {
+      b.onclick = () => {
+        const v = b.dataset.v;
+        cls.settings.printHead = 'CDW'.split('').filter(k => (k === v) !== (head.indexOf(k) >= 0)).join('');
+        saveClass(); drawResult();
+      };
+    });
+    if ($('phDate')) {
+      $('phDate').oninput = () => {
+        printDate.text = $('phDate').value;
+        const s = document.querySelector('.rs-prev');
+        const t = makeHead(cls.name, printDate.text, head, res && res.order);
+        s.innerHTML = t ? '見出し：<span>' + esc(t) + '</span>' : '見出しは出しません';
+      };
+      $('phDateReset').onclick = () => { printDate.key = ''; drawResult(); };
+    }
+    document.querySelectorAll('button.ord').forEach(b => {
+      b.onclick = async () => {
+        try {
+          const d = await call('bOrder', clsId, b.dataset.right === '1', false);
+          orderPreview = { cells: d.cells, right: b.dataset.right === '1', clsId: clsId };
+          status('');
+          drawResult();
+        } catch (e) {
+          status('並べられませんでした（名簿と教室を確認してください）', true);
+        }
+      };
+    });
+    if ($('ordBack')) $('ordBack').onclick = () => { orderPreview = null; drawResult(); };
+    document.querySelectorAll('button.pr').forEach(b => {
+      b.onclick = () => printSeats({
+        rows: r.rows, cols: r.cols, desks: r.desks, deskPos: r.deskPos, sexMark: sexMark,
+        cells: res.cells, flip: b.dataset.flip === '1',
+        title: makeHead(cls.name, printDate.text, head, res.order),
+      });
+    });
+  }
+
+  /* 画面の大きさに合わせて、全体を拡大する（横1600×縦860ピクセルを基準に、横・縦どちらにも収まる大きさ。最大1.6倍。小さい画面ではそのまま） */
+  function fitZoom() {
+    const z = Math.min(1.6, Math.max(1, Math.min(window.innerWidth / 1600, window.innerHeight / 860)));
+    document.documentElement.style.zoom = z.toFixed(3);
+  }
+  fitZoom();
+  window.addEventListener('resize', fitZoom);
+
+  /* ============================================================
+   * 最初の読み込み
+   * ========================================================== */
+  (async () => {
+    try {
+      const d = await call('tInit');
+      classes = d.classes;
+      rooms = d.rooms;
+      $('boardLink').href = d.urls.board;
+      await loadClass(d.current);
+    } catch (e) {
+      $('main').innerHTML = '<p>読み込めませんでした。ページを再読み込みしてください。<br>' + esc(e.message || e) + '</p>';
+    }
+  })();
+
+  // スライドバーの両はしのアイコン・文字を押しても、1目もりずつ動かせる（data-step="スライドバーのid" data-d="-1 か 1"）
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-step]');
+    if (!b) return;
+    const r = document.getElementById(b.dataset.step);
+    if (!r || r.disabled) return;
+    const st = Number(r.step) || 1;
+    const v = Math.min(Number(r.max), Math.max(Number(r.min), Number(r.value) + st * Number(b.dataset.d)));
+    if (v === Number(r.value)) return;
+    r.value = v;
+    r.dispatchEvent(new Event('input', { bubbles: true }));
+    r.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+
+  // 背景の絵を、画面が出たあとで取りに行く（なければ今までどおりの無地）
+  //   一度取った絵は、このブラウザに1日おぼえておく（次からはサーバーに取りに行かず、すぐ出る）
+  try {
+    const showBg = d => {
+      const hd = document.querySelector('header');
+      hd.style.setProperty('--bg', 'url(' + d + ')');
+      hd.classList.add('hasbg');
+    };
+    const KEY = 'seki_bg_teacher';
+    let mem = null;
+    try { mem = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+    if (mem && mem.d && Date.now() - mem.t < 24 * 3600 * 1000) {
+      showBg(mem.d);
+    } else {
+      google.script.run.withSuccessHandler(d => {
+        if (!d) return;
+        showBg(d);
+        try { localStorage.setItem(KEY, JSON.stringify({ t: Date.now(), d: d })); } catch (e) {}
+      }).withFailureHandler(() => { if (mem && mem.d) showBg(mem.d); }).getBg('teacher');
+    }
+  } catch (e) {}
+</script>
+<script src="data.js"></script>
+<script src="license.js"></script>
+</body>
+</html>
