@@ -126,6 +126,9 @@
   td input.no { width: 70px; }
   td input.nm { width: 200px; }
   td input.kn { width: 200px; }
+  #pasteCard.drop { outline: 3px dashed #2f6fd6; outline-offset: 3px; background: #eef4ff; }
+  .xl-steps { margin: 6px 0 12px; padding-left: 1.5em; font-size: 14.5px; line-height: 2; color: #333; }
+  .hint b.lead { color: #2f6fd6; font-size: 15px; }
 
   /* 教室の図 */
   .roomwrap { display: inline-flex; flex-direction: column; gap: 8px; }
@@ -418,6 +421,192 @@
     return out;
   }
 
+  /* ---------- 名簿の Excel（.xlsx）・CSV：外の部品を使わず、この画面の中だけで作る・読む ---------- */
+  const XL = (() => {
+    const enc = new TextEncoder();
+    const crcT = [];
+    for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c >>> 0; }
+    const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = crcT[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+
+    function zip(files) {   // 圧縮しない zip（xlsx の入れもの）
+      const parts = [], dir = [];
+      let off = 0;
+      files.forEach(([name, text]) => {
+        const nm = enc.encode(name), data = enc.encode(text), crc = crc32(data);
+        const h = new DataView(new ArrayBuffer(30));
+        h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true);
+        h.setUint16(12, 0x21, true); h.setUint32(14, crc, true);
+        h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, nm.length, true);
+        const c = new DataView(new ArrayBuffer(46));
+        c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+        c.setUint16(14, 0x21, true); c.setUint32(16, crc, true);
+        c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, nm.length, true);
+        c.setUint32(42, off, true);
+        parts.push(h.buffer, nm, data);
+        dir.push(c.buffer, nm);
+        off += 30 + nm.length + data.length;
+      });
+      const size = dir.reduce((a, x) => a + x.byteLength, 0);
+      const e = new DataView(new ArrayBuffer(22));
+      e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+      e.setUint32(12, size, true); e.setUint32(16, off, true);
+      return new Blob([...parts, ...dir, e.buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    }
+
+    function template() {
+      const M = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+      const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+      const P = 'http://schemas.openxmlformats.org/package/2006/relationships';
+      const x = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
+      const str = (ref, v, bold) => `<c r="${ref}" t="inlineStr"${bold ? ' s="1"' : ''}><is><t>${x(v)}</t></is></c>`;
+      const notes = ['書き方',
+        '・氏名は、苗字と名前の間にスペースを入れてください（例：佐藤 陽菜）',
+        '・ふりがな・性別はなくても大丈夫です。性別は「男」か「女」を選びます',
+        '・人数が多いときは、下に行を足してください。使わない行は空けたままで大丈夫です',
+        '・保存したら、このファイルを「ライブ席替え」の名簿の枠にドラッグして入れます'];
+      let rows = '';
+      for (let r = 1; r <= 41; r++) {
+        let cells = r === 1 ? ['番号', '氏名', 'ふりがな', '性別'].map((v, i) => str('ABCD'[i] + 1, v, true)).join('')
+          : `<c r="A${r}"><v>${r - 1}</v></c>`;
+        if (notes[r - 1]) cells += str('F' + r, notes[r - 1], r === 1);
+        rows += `<row r="${r}">${cells}</row>`;
+      }
+      const font = '<sz val="11"/><name val="游ゴシック"/><family val="3"/><charset val="128"/>';
+      return zip([
+        ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
+        ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${P}"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+        ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${M}" xmlns:r="${R}"><sheets><sheet name="名簿" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+        ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${P}"><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+        ['xl/styles.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${M}"><fonts count="2"><font>${font}</font><font><b/>${font}</font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFE8A3"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="標準" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+        ['xl/worksheets/sheet1.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="${M}" xmlns:r="${R}"><sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="B2" sqref="B2"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18.75"/><cols><col min="1" max="1" width="7" customWidth="1"/><col min="2" max="3" width="22" customWidth="1"/><col min="4" max="4" width="8" customWidth="1"/><col min="5" max="5" width="3" customWidth="1"/><col min="6" max="6" width="72" customWidth="1"/></cols><sheetData>${rows}</sheetData><dataValidations count="1"><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="D2:D200"><formula1>"男,女"</formula1></dataValidation></dataValidations></worksheet>`],
+      ]);
+    }
+
+    async function unzip(buf) {
+      const u8 = new Uint8Array(buf), dv = new DataView(buf);
+      let e = u8.length - 22;
+      while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+      if (e < 0) throw new Error('bad');
+      const list = {};
+      let p = dv.getUint32(e + 16, true);
+      for (let i = dv.getUint16(e + 10, true); i > 0; i--) {
+        const nl = dv.getUint16(p + 28, true);
+        list[new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl))] =
+          { method: dv.getUint16(p + 10, true), size: dv.getUint32(p + 20, true), at: dv.getUint32(p + 42, true) };
+        p += 46 + nl + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
+      }
+      return async name => {
+        const f = list[name];
+        if (!f) return null;
+        const s = f.at + 30 + dv.getUint16(f.at + 26, true) + dv.getUint16(f.at + 28, true);
+        const data = u8.subarray(s, s + f.size);
+        if (f.method === 0) return new TextDecoder().decode(data);
+        if (typeof DecompressionStream === 'undefined') throw new Error('old');
+        const st = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        return new TextDecoder().decode(await new Response(st).arrayBuffer());
+      };
+    }
+
+    const tags = (el, n) => Array.from(el.getElementsByTagNameNS('*', n));
+    // ふりがな（rPh）の文字は入れない
+    const text = el => tags(el, 't').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join('');
+
+    async function readXlsx(buf) {
+      const get = await unzip(buf);
+      const xml = async n => { const s = await get(n); return s == null ? null : new DOMParser().parseFromString(s, 'application/xml'); };
+      let path = 'xl/worksheets/sheet1.xml';
+      const wb = await xml('xl/workbook.xml'), rel = await xml('xl/_rels/workbook.xml.rels');
+      const first = wb && tags(wb, 'sheet')[0];
+      if (first && rel) {
+        const rid = first.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || first.getAttribute('r:id');
+        const r = tags(rel, 'Relationship').find(x => x.getAttribute('Id') === rid);
+        if (r) { const t = r.getAttribute('Target'); path = t.charAt(0) === '/' ? t.slice(1) : 'xl/' + t; }
+      }
+      const ssx = await xml('xl/sharedStrings.xml');
+      const ss = ssx ? tags(ssx, 'si').map(text) : [];
+      const sheet = await xml(path);
+      if (!sheet) throw new Error('bad');
+      return tags(sheet, 'row').map(row => {
+        const a = [];
+        let k = 0;
+        tags(row, 'c').forEach(c => {
+          const ref = (c.getAttribute('r') || '').replace(/\d+/g, '');
+          if (ref) { k = 0; for (const ch of ref) k = k * 26 + ch.charCodeAt(0) - 64; k--; }
+          const t = c.getAttribute('t'), v = tags(c, 'v')[0];
+          a[k++] = String(t === 's' ? (ss[Number(v && v.textContent)] || '') : t === 'inlineStr' ? text(c) : (v ? v.textContent : '')).trim();
+        });
+        return Array.from(a, v => v || '');
+      });
+    }
+
+    function readCsv(buf) {
+      let s;
+      try { s = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { s = new TextDecoder('shift_jis').decode(buf); }
+      s = s.replace(/^﻿/, '');
+      const rows = [[]];
+      let cur = '', q = false;
+      for (let i = 0; i < s.length; i++) {
+        const ch = s[i];
+        if (q) { if (ch === '"') { if (s[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+        else if (ch === '"') q = true;
+        else if (ch === ',' || ch === '\t') { rows[rows.length - 1].push(cur.trim()); cur = ''; }
+        else if (ch === '\n' || ch === '\r') {
+          if (ch === '\r' && s[i + 1] === '\n') i++;
+          rows[rows.length - 1].push(cur.trim()); cur = ''; rows.push([]);
+        } else cur += ch;
+      }
+      rows[rows.length - 1].push(cur.trim());
+      return rows;
+    }
+
+    // 表を、貼り付け欄と同じ「タブ区切りの文字」にする（見出しの行があれば、列の名前で見分ける）
+    function toText(rows) {
+      const KANA = /ふりがな|フリガナ|よみがな|読み|カナ|かな/, NAME = /^(氏名|名前|生徒名|生徒氏名)/;
+      const hi = rows.slice(0, 10).findIndex(r => r.some(v => NAME.test(v) && !KANA.test(v)));
+      let pick = r => r;
+      if (hi >= 0) {
+        const h = rows[hi], f = test => h.findIndex(test);
+        const ci = [f(v => /番号|^no\.?$/i.test(v)), f(v => NAME.test(v) && !KANA.test(v)), f(v => KANA.test(v)), f(v => /性別|男女/.test(v))];
+        rows = rows.slice(hi + 1);
+        pick = r => ci.map(i => i >= 0 ? (r[i] || '') : '');
+      }
+      return rows.map(pick)
+        .map(r => r.map(v => String(v).replace(/\s*[\t\r\n,]+\s*/g, ' ').trim()))
+        .filter(r => hi >= 0 ? r[1] : r.some(v => v && !/^\d+$/.test(v.normalize('NFKC'))))
+        .map(r => r.join('\t')).join('\n');
+    }
+
+    async function read(file) {
+      const buf = await file.arrayBuffer();
+      const u = new Uint8Array(buf.slice(0, 2));
+      if (/\.xls$/i.test(file.name) || (u[0] === 0xD0 && u[1] === 0xCF)) throw new Error('xls');
+      return toText(u[0] === 0x50 && u[1] === 0x4B ? await readXlsx(buf) : readCsv(buf));
+    }
+    return { template, read };
+  })();
+
+  async function loadRosterFile(f) {
+    if (!f || $('paste').disabled) return;
+    let text;
+    try { text = await XL.read(f); }
+    catch (err) {
+      ask(err.message === 'xls' ? '古い形式のExcelファイル（.xls）は読めません。\nExcelで「名前を付けて保存」→「Excel ブック（*.xlsx）」で保存しなおしてから入れてください。'
+        : err.message === 'old' ? 'このブラウザでは、Excelファイルを読めませんでした。\nExcelで名簿の部分をコピーして、この欄に貼り付けてください。'
+        : '「' + f.name + '」を読めませんでした。\n見本のExcel（.xlsx）か、CSVファイルを入れてください。');
+      return;
+    }
+    const n = parseList(text).length;
+    if (!n) { ask('「' + f.name + '」から名前が見つかりませんでした。\n「氏名」の列に名前が入っているか確かめてください。'); return; }
+    $('paste').value = text;
+    $('paste').scrollIntoView({ block: 'center', behavior: 'smooth' });
+    ask('「' + f.name + '」から ' + n + '人を読みこみました。\n下の欄の中身を確かめてから、「この内容で名簿を作る」を押してください。');
+  }
+
+  // 枠の外にファイルを落としても、ブラウザがそのファイルを開いて画面が切りかわらないように
+  ['dragover', 'drop'].forEach(t => window.addEventListener(t, e => {
+    if (e.dataTransfer && Array.from(e.dataTransfer.types || []).indexOf('Files') >= 0) e.preventDefault();
+  }));
+
   function addStudents(list, replace) {
     if (replace) {
       cls.students = [];
@@ -448,9 +637,17 @@
         <span class="hint">書きかえると、上のボタンの名前も変わります。</span></div>
       </div>
 
-      <div class="st-card">
+      <div class="st-card" id="pasteCard">
       <h2>名簿をまとめて入れる</h2>
-      <div class="hint">Excelなどから「番号」「氏名」「ふりがな」「性別（男・女 または M・F）」の列をコピーして、ここに貼り付けてください。<br>
+      <div class="hint"><b class="lead">Excelのファイルで入れる</b></div>
+      <ol class="xl-steps">
+        <li><button class="small" id="xlTpl">📥 見本のExcelをダウンロード</button> して、番号・氏名・ふりがな・性別を打ちこんで保存する</li>
+        <li>保存したファイルを、この枠の中にドラッグして入れる（または <button class="small" id="xlPick">📂 ファイルを選ぶ</button>）</li>
+        <li>下の欄に読みこまれた中身を確かめて、「この内容で名簿を作る」を押す</li>
+      </ol>
+      <input type="file" id="xlFile" accept=".xlsx,.csv,.txt" hidden>
+      <div class="hint"><b class="lead">コピーして貼り付ける</b><br>
+      Excelなどから「番号」「氏名」「ふりがな」「性別（男・女 または M・F）」の列をコピーして、ここに貼り付けてください。<br>
       ふりがなと性別はなくても大丈夫です（印刷した座席表に出るだけです）。氏名だけでも大丈夫です（番号は自動でつきます）。<br>
       苗字と名前の間にスペースを入れておくと、「本番」で「苗字だけ」の表示が使えます。</div>
       <textarea id="paste" placeholder="例）&#10;1	佐藤 陽菜	さとう ひな	女&#10;2	鈴木 蓮	すずき れん	男&#10;3	高橋 結衣	たかはし ゆい	女"></textarea>
@@ -503,6 +700,24 @@
       saveClass();
     };
     $('delClassBtn').onclick = deleteClass;
+    $('xlTpl').onclick = () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(XL.template());
+      a.download = 'ライブ席替え_名簿の見本.xlsx';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    };
+    $('xlPick').onclick = () => { $('xlFile').value = ''; $('xlFile').click(); };
+    $('xlFile').onchange = e => loadRosterFile(e.target.files && e.target.files[0]);
+    const zone = $('pasteCard');
+    zone.ondragover = e => { e.preventDefault(); if (!$('paste').disabled) zone.classList.add('drop'); };
+    zone.ondragleave = e => { if (!zone.contains(e.relatedTarget)) zone.classList.remove('drop'); };
+    zone.ondrop = e => {
+      e.preventDefault();
+      zone.classList.remove('drop');
+      loadRosterFile(e.dataTransfer && e.dataTransfer.files[0]);
+    };
     $('pReplace').onclick = async () => {
       const list = parseList($('paste').value);
       if (!list.length) { ask('貼り付けた内容から名前が見つかりませんでした。'); return; }
