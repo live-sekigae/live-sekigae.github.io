@@ -63,13 +63,15 @@
     pop.innerHTML =
       '<div class="box" role="dialog" aria-modal="true">' +
       '<h2>💾 データの保存と移動</h2>' +
-      '<p class="hint">名簿・教室・設定・席替えの記録は、<b>この機械のブラウザの中だけ</b>に保存されています（インターネット上には送られません）。<br>' +
-      '別の機械（電子黒板など）で使うときや、もしものときのために、ときどき書き出しておいてください。</p>' +
+      '<p class="hint">名簿・教室・設定・席替えの記録は、<b>このアプリが自動で覚えています</b>。' +
+      'パソコンのフォルダには、ファイルとしては見えません。インターネットにも送っていません。<br>' +
+      '覚えているのは、<b>いま開いているこのパソコン（タブレット）のアプリだけ</b>です。' +
+      '別のパソコン（電子黒板につないだパソコンなど）で使うときや、消えてしまったときのために、ときどき「書き出す」でファイルにしておいてください。</p>' +
       '<div class="act"><button class="primary" id="dataOut">書き出す</button>' +
       '<div>すべてのデータを1つのファイル（.json）にして保存します。USBメモリやご自分のクラウドに置いておくと安心です。' +
       '<div class="last" id="dataLast"></div></div></div>' +
       '<div class="act"><button id="dataIn">読みこむ</button>' +
-      '<div>書き出したファイルを、この機械に入れます。<b>今この機械に入っているデータは、ファイルの中身に置きかわります。</b></div></div>' +
+      '<div>書き出したファイルを、このパソコン（タブレット）に入れます。<b>今入っているデータは、ファイルの中身に置きかわります。</b></div></div>' +
       '<input type="file" id="dataFile" accept=".json,application/json" hidden>' +
       '<button class="close" id="dataClose">閉じる</button></div>';
     document.body.appendChild(pop);
@@ -117,7 +119,7 @@
         try { o = JSON.parse(r.result); } catch (err) { alertBox('ファイルを読めませんでした。書き出したファイル（.json）を選んでください。'); return; }
         var when = o.exportedAt ? fmt(Date.parse(o.exportedAt)) : '不明';
         var go = typeof window.ask === 'function'
-          ? window.ask('「' + f.name + '」（書き出した日：' + when + '）を読みこみます。 この機械の今のデータは置きかわります。よろしいですか？')
+          ? window.ask('「' + f.name + '」（書き出した日：' + when + '）を読みこみます。 今入っているデータは置きかわります。よろしいですか？')
           : Promise.resolve(window.confirm('読みこみます。今のデータは置きかわります。よろしいですか？'));
         go.then(function (yes) {
           if (!yes) return;
@@ -140,8 +142,8 @@
       try { later = sessionStorage.getItem('ls_note_later') === '1'; } catch (e) {}
       if (!later && needBackup()) {
         $('noteMsg').textContent = window.LiveSekigae.meta().backupAt
-          ? '💾 しばらくデータを書き出していません。念のためバックアップしておきましょう。'
-          : '💾 データはこの機械の中だけにあります。念のため一度書き出して（バックアップして）おきましょう。';
+          ? '💾 しばらくバックアップしていません。「書き出す」を押して、名簿などをファイルにして保存しておきましょう。'
+          : '💾 名簿などは、このアプリが自動で覚えていますが、フォルダにファイルとしては残りません。もしものときのために「書き出す」を押して、ファイルとして保存しておきましょう。';
         note.hidden = false;
       }
       refresh();

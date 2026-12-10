@@ -80,7 +80,7 @@
     pop.innerHTML =
       '<div class="box" role="dialog" aria-modal="true"><h2>🔑 正式版にする</h2>' +
       '<p>今は<b>お試し版</b>です。見本のクラスで、演出や設定をすべて何度でも試せます。<br>' +
-      '購入キーを入れると、この機械で<b>自分のクラスを作って名簿を入れられる</b>ようになります（一度入れれば、次からは入れなくてよいです）。</p>' +
+      '購入キーを入れると、このパソコン（タブレット）で<b>自分のクラスを作って名簿を入れられる</b>ようになります（一度入れれば、次からは入れなくてよいです）。</p>' +
       '<input id="keyIn" placeholder="LIVE-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false">' +
       '<div class="err" id="keyErr"></div>' +
       '<div class="btns">' + (SHOP_URL ? '<a class="small" id="keyShop" target="_blank" rel="noopener" href="' + SHOP_URL + '">購入キーを買う</a>' : '') +

@@ -96,7 +96,7 @@
   .st-card h2 { margin-top: 12px; }
   .st-card .row { margin: 8px 0; }
   .st-card .row input[type=range] { width: 220px; }
-  .ro-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ro-grid { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); }
   .ro-list { max-height: 560px; overflow-y: auto; border: 1px solid #dde3ee; border-radius: 10px; background: #fff; }
   .ro-list table { width: 100%; }
   .ro-list th { position: sticky; top: 0; background: #eef3fb; z-index: 1; }
@@ -123,9 +123,12 @@
   table { border-collapse: collapse; }
   td, th { padding: 4px 6px; border-bottom: 1px solid #eee; text-align: left; }
   th { font-size: 14px; color: #555; }
-  td input.no { width: 70px; }
-  td input.nm { width: 200px; }
-  td input.kn { width: 200px; }
+  .ro-list table { table-layout: fixed; }
+  .ro-list col.c-no { width: 64px; }
+  .ro-list col.c-sx { width: 74px; }
+  .ro-list col.c-del { width: 62px; }
+  .ro-list td input, .ro-list td select { width: 100%; box-sizing: border-box; min-width: 0; }
+  .ro-list td input.no, .ro-list td select.sx { padding-left: 6px; padding-right: 4px; }
   #pasteCard.drop { outline: 3px dashed #2f6fd6; outline-offset: 3px; background: #eef4ff; }
   .xl-steps { margin: 6px 0 12px; padding-left: 1.5em; font-size: 14.5px; line-height: 2; color: #333; }
   .hint b.lead { color: #2f6fd6; font-size: 15px; }
@@ -591,7 +594,7 @@
     try { text = await XL.read(f); }
     catch (err) {
       ask(err.message === 'xls' ? '古い形式のExcelファイル（.xls）は読めません。\nExcelで「名前を付けて保存」→「Excel ブック（*.xlsx）」で保存しなおしてから入れてください。'
-        : err.message === 'old' ? 'このブラウザでは、Excelファイルを読めませんでした。\nExcelで名簿の部分をコピーして、この欄に貼り付けてください。'
+        : err.message === 'old' ? 'このパソコン（タブレット）では、Excelファイルを読めませんでした。\nExcelで名簿の部分をコピーして、この欄に貼り付けてください。'
         : '「' + f.name + '」を読めませんでした。\n見本のExcel（.xlsx）か、CSVファイルを入れてください。');
       return;
     }
@@ -672,6 +675,7 @@
         ${n ? '<button class="danger" id="delAll">🗑 名前をぜんぶ消す</button>' : ''}
       </div>
       <div class="ro-list"><table>
+        <colgroup><col class="c-no"><col><col><col class="c-sx"><col class="c-del"></colgroup>
         <tr><th>番号</th><th>氏名</th><th>ふりがな</th><th>性別</th><th></th></tr>
         ${cls.students.map(s => `
           <tr data-id="${s.id}">
@@ -680,8 +684,8 @@
             <td><input type="text" class="kn" value="${esc(s.kana || '')}"></td>
             <td><select class="sx">
               <option value=""${!s.sex ? ' selected' : ''}>－</option>
-              <option value="M"${s.sex === 'M' ? ' selected' : ''}>男（M）</option>
-              <option value="F"${s.sex === 'F' ? ' selected' : ''}>女（F）</option>
+              <option value="M"${s.sex === 'M' ? ' selected' : ''}>男</option>
+              <option value="F"${s.sex === 'F' ? ' selected' : ''}>女</option>
             </select></td>
             <td><button class="small danger del">消す</button></td>
           </tr>`).join('')}
