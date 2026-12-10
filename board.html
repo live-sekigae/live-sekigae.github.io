@@ -56,6 +56,7 @@
   }
   /* 黒板（まん中）と教卓（左・まん中・右） */
   .front.top, .front.bottom { position: relative; width: 100%; height: 7.5vh; flex: none; }
+  body.wishMode .front.top, body.wishMode .front.bottom { display: none !important; }   /* 希望を聞く画面では教卓を出さない（前エリアのボタンで前がわかる） */
   #gridWrap { position: relative; z-index: 1; }   /* 教卓の欄より手前に（重ねたボタンにドロップできるように） */
   .front.top, .front.bottom { pointer-events: none; }
   .front .board { display: none !important; }   /* 黒板の絵は出さない */
