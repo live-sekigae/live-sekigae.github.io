@@ -142,10 +142,10 @@
   #clearAll { flex: none; white-space: nowrap; margin-left: auto; background: transparent; color: #667; text-decoration: underline; text-underline-offset: 0.4vh; }
   #chips.bulking .chip { cursor: copy; }
   .over { color: #d32f2f !important; }
-  #chips { overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.6vw, 1fr)); gap: 0.7vh 0.5vw; align-content: start; }
+  #chips { overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(6.4vw, 1fr)); gap: 0.6vh 0.4vw; align-content: start; }
   .chip {
-    --c: transparent; display: flex; align-items: center; gap: 0.5vw; min-width: 0;
-    font-size: 2.1vh; padding: 0.6vh 0.6vw; border-radius: 1vh; text-align: left;
+    --c: transparent; display: flex; align-items: center; justify-content: center; min-width: 0;
+    font-size: 2.1vh; padding: 0.5vh 0.4vw; border-radius: 1vh; text-align: center;
     background: rgba(255,255,255,.92); border: 1.5px solid #dbe2ee; color: #222; box-shadow: 0 0.2vh 0.5vh rgba(28,52,96,.06);
   }
   .chip .cno { flex: none; min-width: 3.4vh; padding: 0.2vh 0.3vw; border-radius: 0.7vh; background: #eef2f8; color: #667;
@@ -824,7 +824,7 @@
       const p = prefs[s.id];
       const b = document.createElement('button');
       b.className = 'chip' + (p ? ' ' + { '前': 'front', '後ろ': 'back', '左': 'left', '右': 'right', '固定': 'fix' }[p.type] : '');
-      b.innerHTML = '<span class="cno">' + esc(s.no) + '</span><span class="cnm">' + esc(dn(s.id)) + (p && p.type === '固定' ? ' 📌' : '') + '</span>';
+      b.innerHTML = '<span class="cnm">' + esc(dn(s.id)) + (p && p.type === '固定' ? ' 📌' : '') + '</span>';
       b.onclick = () => openPop(s);
       chips.appendChild(b);
     });
