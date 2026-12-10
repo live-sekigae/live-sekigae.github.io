@@ -71,7 +71,29 @@
   .front.bottom .tdesk { top: 0; }
   .front .tdesk.p-left { left: 2vw; } .front .tdesk.p-right { right: 2vw; }
   .front .tdesk.p-center { left: 50%; transform: translateX(-50%); }
-  #grid { flex: 1; min-height: 0; width: 100%; max-width: 1700px; display: grid; gap: 1vh 1vw; }
+  #gridWrap { flex: 1; min-height: 0; width: 100%; max-width: 1700px; display: grid; gap: 0;
+    grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: ". top ." "left grid right" ". bottom ."; }
+  #grid { grid-area: grid; min-height: 0; width: 100%; height: 100%; display: grid; gap: 1vh 1vw; }
+  #zTop { grid-area: top; } #zBottom { grid-area: bottom; } #zLeft { grid-area: left; } #zRight { grid-area: right; }
+  .zslot { display: none; }
+  body.wishMode #gridWrap { gap: 0.9vh 0.7vw; }
+  body.wishMode .zslot { display: flex; align-items: stretch; justify-content: center; }
+  /* エリアのそばに置く希望ボタン（前・後ろ＝横長、左・右＝縦長） */
+  .zslot .lg { width: 100%; justify-content: center; border-radius: 1.2vh; font-size: 2.4vh; font-weight: bold;
+    border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 13%, rgba(255,255,255,.92)); color: #223; }
+  .zslot .lg:hover { background: color-mix(in srgb, var(--c) 24%, #fff); }
+  .zslot.h .lg { width: auto; min-width: 26vw; padding: 0.7vh 2.2vw; border-radius: 999px; }
+  .zslot.v .lg { writing-mode: vertical-rl; width: auto; height: 100%; padding: 1vh 0.55vw; letter-spacing: 0.15em; gap: 1vh; }
+  .zslot .lg b { font-weight: bold; }
+  .zslot.v .lg b { writing-mode: horizontal-tb; display: flex; flex-direction: column; align-items: center; font-size: 1.8vh; letter-spacing: 0; line-height: 1.3; }
+  /* ボタンに重ねる・選んでいる間は、そのエリアの机が光る */
+  .seat { transition: box-shadow .2s, background-color .2s; }
+  body.hl-front .seat.zone-front { --g: #4f8ff0; } body.hl-back .seat.zone-back { --g: #43b77a; }
+  body.hl-left .seat.zone-left { --g: #f2a531; } body.hl-right .seat.zone-right { --g: #a774dc; }
+  body.hl-front .seat.zone-front, body.hl-back .seat.zone-back, body.hl-left .seat.zone-left, body.hl-right .seat.zone-right {
+    background: color-mix(in srgb, var(--g) 16%, #fff); border-color: var(--g);
+    box-shadow: 0 0 0 0.35vh color-mix(in srgb, var(--g) 35%, transparent), 0 0 2.4vh color-mix(in srgb, var(--g) 55%, transparent); }
   .seat {
     background: rgba(255,255,255,.94); border: 2px solid #c6d3e8; border-radius: 12px; box-shadow: 0 0.5vh 1.2vh rgba(28,52,96,.10);
     display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -81,7 +103,10 @@
   .seat.zone-front::before, .seat.zone-back::before, .seat.zone-left::after, .seat.zone-right::after {
     content: ''; position: absolute; pointer-events: none;
   }
-  .seat.zone-front::before, .seat.zone-back::before { left: 0; right: 0; bottom: 0; height: 0.8vh; }
+  .seat.zone-front::before, .seat.zone-back::before { left: 0; right: 0; height: 0.8vh; }
+  .seat.zone-front::before { top: 0; } .seat.zone-back::before { bottom: 0; }
+  body.isFlip .seat.zone-front::before { top: auto; bottom: 0; }
+  body.isFlip .seat.zone-back::before  { bottom: auto; top: 0; }
   .seat.zone-front::before { background: #4f8ff0; }
   .seat.zone-back::before  { background: #43b77a; }
   .seat.zone-left::after, .seat.zone-right::after { top: 0; bottom: 0; width: 0.8vh; }
@@ -466,16 +491,18 @@
 
   <main>
     <div class="front top" id="deskTop"><div class="board"><i></i><i></i></div><div class="tdesk"><svg viewBox="0 0 200 80" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect x="70" y="2" width="34" height="9" rx="1.5" fill="#fff" stroke="#9aa5b8" stroke-width="1.2"/><rect x="73" y="4" width="28" height="1.5" fill="#cfd6e2"/><rect x="112" y="4" width="18" height="7" rx="1.5" fill="#4a90d9"/><rect x="4" y="11" width="192" height="12" rx="3" fill="#c98b4a" stroke="#8a5a2b" stroke-width="2"/><rect x="16" y="23" width="168" height="54" rx="3" fill="#a8692f" stroke="#7a4a1f" stroke-width="2"/><rect x="26" y="30" width="148" height="40" rx="3" fill="#b9773a" stroke="#8a5a2b" stroke-width="1.5"/><text x="100" y="58" text-anchor="middle" font-size="22" font-weight="bold" fill="#fff4dc" font-family="sans-serif" letter-spacing="6">教卓</text></svg></div></div>
-    <div id="grid"></div>
+    <div id="gridWrap">
+      <div class="zslot h" id="zTop"><button class="lg front bulk" data-t="前" title="押すと、前エリアを希望する人をまとめて選べます">前エリア希望 <b id="cntFront"></b></button></div>
+      <div class="zslot v" id="zLeft"><button class="lg left bulk" data-t="左" title="押すと、左エリア（黒板に向かって左）を希望する人をまとめて選べます">左エリア希望 <b id="cntLeft"></b></button></div>
+      <div id="grid"></div>
+      <div class="zslot v" id="zRight"><button class="lg right bulk" data-t="右" title="押すと、右エリア（黒板に向かって右）を希望する人をまとめて選べます">右エリア希望 <b id="cntRight"></b></button></div>
+      <div class="zslot h" id="zBottom"><button class="lg back bulk" data-t="後ろ" title="押すと、後ろエリアを希望する人をまとめて選べます">後ろエリア希望 <b id="cntBack"></b></button></div>
+    </div>
     <div class="front bottom" id="deskBottom" style="display:none"><div class="board"><i></i><i></i></div><div class="tdesk"><svg viewBox="0 0 200 80" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect x="70" y="2" width="34" height="9" rx="1.5" fill="#fff" stroke="#9aa5b8" stroke-width="1.2"/><rect x="73" y="4" width="28" height="1.5" fill="#cfd6e2"/><rect x="112" y="4" width="18" height="7" rx="1.5" fill="#4a90d9"/><rect x="4" y="11" width="192" height="12" rx="3" fill="#c98b4a" stroke="#8a5a2b" stroke-width="2"/><rect x="16" y="23" width="168" height="54" rx="3" fill="#a8692f" stroke="#7a4a1f" stroke-width="2"/><rect x="26" y="30" width="148" height="40" rx="3" fill="#b9773a" stroke="#8a5a2b" stroke-width="1.5"/><text x="100" y="58" text-anchor="middle" font-size="22" font-weight="bold" fill="#fff4dc" font-family="sans-serif" letter-spacing="6">教卓</text></svg></div></div>
   </main>
 
   <section id="wishPanel">
     <div class="legend">
-      <button class="lg front bulk" data-t="前" title="押すと、前エリアを希望する人をまとめて選べます">前エリア希望 <b id="cntFront"></b></button>
-      <button class="lg back bulk" data-t="後ろ" title="押すと、後ろエリアを希望する人をまとめて選べます">後ろエリア希望 <b id="cntBack"></b></button>
-      <button class="lg left bulk" data-t="左" title="押すと、左エリア（黒板に向かって左）を希望する人をまとめて選べます">左エリア希望 <b id="cntLeft"></b></button>
-      <button class="lg right bulk" data-t="右" title="押すと、右エリア（黒板に向かって右）を希望する人をまとめて選べます">右エリア希望 <b id="cntRight"></b></button>
       <span class="lg fix">席を指定 <b id="cntFix"></b></span>
       <button class="small" id="clearAll">希望をぜんぶ消す</button>
     </div>
@@ -695,6 +722,17 @@
     $('printBtns').style.display = cells && !busy ? '' : 'none';
     document.body.classList.toggle('picking', !!picking);
     document.body.classList.toggle('isFlip', !!flipped);
+    document.body.classList.toggle('wishMode', mode === 'wish');
+    if (mode !== 'wish') lightZone(null);
+    // 希望ボタンを、そのエリアのそばに置く（教卓から見た向きでは、上下・左右が入れかわる）
+    const slot = flipped ? { '前': 'zBottom', '後ろ': 'zTop', '左': 'zRight', '右': 'zLeft' }
+                         : { '前': 'zTop', '後ろ': 'zBottom', '左': 'zLeft', '右': 'zRight' };
+    document.querySelectorAll('button.lg.bulk').forEach(b => {
+      const s = $(slot[b.dataset.t]);
+      if (b.parentNode !== s) s.appendChild(b);
+      const v = s.classList.contains('v');
+      b.firstChild.nodeValue = { '前': '前エリア希望', '後ろ': '後ろエリア希望', '左': '左エリア希望', '右': '右エリア希望' }[b.dataset.t] + (v ? '' : ' ');
+    });
 
     const deskSet = new Set(info.desks);
     grid.style.gridTemplateColumns = tracks(info.cols, new Set(info.desks.map(k => Number(k.split('-')[1]))));
@@ -797,7 +835,7 @@
     const list = Object.values(prefs);
     const count = (id, type, inZone) => {
       const n = list.filter(p => p.type === type).length, seats = free.filter(inZone).length;
-      $(id).textContent = n + '人／' + seats + '席';
+      $(id).innerHTML = '<span>' + n + '人</span><span>／' + seats + '席</span>';
       $(id).classList.toggle('over', n > seats);
     };
     count('cntFront', '前', ([r]) => r <= info.frontLimit);
@@ -807,11 +845,18 @@
     $('cntFix').textContent = list.filter(p => p.type === '固定').length + '人';
     document.querySelectorAll('button.lg.bulk').forEach(b => b.classList.toggle('on', bulk === b.dataset.t));
     chips.classList.toggle('bulking', !!bulk);
+    lightZone(bulk);
   }
 
   /* ---------- 希望を聞く ---------- */
   // 「前エリア希望」「後ろエリア希望」のボタン：押すと、希望する人をポンポン選べる（もう一度押すと終わり）
+  function lightZone(t) {
+    const z = { '前': 'front', '後ろ': 'back', '左': 'left', '右': 'right' }[t];
+    ['front', 'back', 'left', 'right'].forEach(k => document.body.classList.toggle('hl-' + k, k === z));
+  }
   document.querySelectorAll('button.lg.bulk').forEach(b => {
+    b.onmouseenter = () => { if (mode === 'wish') lightZone(b.dataset.t); };
+    b.onmouseleave = () => lightZone(mode === 'wish' ? bulk : null);
     b.onclick = () => {
       if (busy) return;
       bulk = bulk === b.dataset.t ? null : b.dataset.t;
