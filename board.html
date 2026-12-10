@@ -84,9 +84,11 @@
     border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 13%, rgba(255,255,255,.92)); color: #223; }
   .zslot .lg:hover { background: color-mix(in srgb, var(--c) 24%, #fff); }
   .zslot.h .lg { width: auto; min-width: 26vw; padding: 0.7vh 2.2vw; border-radius: 999px; }
-  .zslot.v .lg { writing-mode: vertical-rl; width: auto; height: 100%; padding: 1vh 0.55vw; letter-spacing: 0.15em; gap: 1vh; }
+  .zslot.v { align-items: center; }
+  /* 左右は、前後のボタンをそのまま縦にしたカタチ（丸い両端・同じ太さ・数字は縦の中で横向き） */
+  .zslot.v .lg { writing-mode: vertical-rl; width: auto; height: auto; min-height: 26vh; padding: 2.2vh 0.7vh; border-radius: 999px; gap: 0.4em; }
   .zslot .lg b { font-weight: bold; }
-  .zslot.v .lg b { writing-mode: horizontal-tb; display: flex; flex-direction: column; align-items: center; font-size: 1.8vh; letter-spacing: 0; line-height: 1.3; }
+  .zslot.v .lg .tcy { text-combine-upright: all; }
   /* ボタンに重ねる・選んでいる間は、そのエリアの机が光る */
   .seat { transition: box-shadow .2s, background-color .2s; }
   body.hl-front .seat.zone-front { --g: #4f8ff0; } body.hl-back .seat.zone-back { --g: #43b77a; }
@@ -115,7 +117,10 @@
   body.isFlip .seat.zone-left::after  { left: auto; right: 0; }
   body.isFlip .seat.zone-right::after { right: auto; left: 0; }
   .seat.pinned { border-color: #f08a24; }
-  .seat .no { font-size: 1.7vh; color: #666; line-height: 1.2; }
+  .seat .nrow { display: flex; align-items: baseline; justify-content: center; gap: 0.25em; white-space: nowrap; line-height: 1.2; }
+  .seat .nrow .no { font-size: 0.55em; color: #777; font-weight: bold; }
+  .seat .nrow .mk { font-size: 0.6em; }
+  .seat .nrow .name { font-size: 1em; }
   .seat .name { font-weight: bold; white-space: nowrap; line-height: 1.2; }
   .seat.empty { background: transparent; border: 2px dashed #ccc; box-shadow: none; }
   .seat.aisle { background: transparent; border: none; box-shadow: none; }
@@ -696,10 +701,10 @@
 
   // 名前を、席のマスに入るいちばん大きな文字にする
   function fit(el) {
-    const nameEl = el.querySelector('.name');
+    const nameEl = el.querySelector('.nrow') || el.querySelector('.name');
     if (!nameEl || !el.isConnected) return;
     const w = el.clientWidth * 0.9;
-    let size = Math.min(el.clientHeight * 0.48, 140);
+    let size = Math.min(el.clientHeight * (el.querySelector('.nrow') ? 0.62 : 0.48), 140);
     nameEl.style.fontSize = size + 'px';
     while (nameEl.scrollWidth > w && size > 8) {
       size *= 0.9;
@@ -708,8 +713,10 @@
   }
 
   function setName(el, no, name, mark) {
-    el.innerHTML = '<div class="no">' + esc(no) + (mark ? ' ' + mark : '') + '</div>' +
-                   '<div class="name">' + esc(name) + '</div>';
+    // 番号・名前・ピンを横一列に（番号とピンは名前より小さく）
+    el.innerHTML = '<div class="nrow">' + (no !== '' && no != null ? '<span class="no">' + esc(no) + '</span>' : '') +
+                   '<span class="name">' + esc(name) + '</span>' +
+                   (mark ? '<span class="mk">' + mark + '</span>' : '') + '</div>';
     fit(el);
   }
 
@@ -835,7 +842,7 @@
     const list = Object.values(prefs);
     const count = (id, type, inZone) => {
       const n = list.filter(p => p.type === type).length, seats = free.filter(inZone).length;
-      $(id).innerHTML = '<span>' + n + '人</span><span>／' + seats + '席</span>';
+      $(id).innerHTML = '<span class="tcy">' + n + '</span>人／<span class="tcy">' + seats + '</span>席';
       $(id).classList.toggle('over', n > seats);
     };
     count('cntFront', '前', ([r]) => r <= info.frontLimit);
