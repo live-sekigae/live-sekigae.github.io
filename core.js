@@ -120,7 +120,8 @@ function homeHtml_() {
     '<div class="icon">' + icon + '</div>' +
     '<div class="tx"><div class="t" style="color:' + color + '">' + title + '</div><div class="s">' + sub + '</div></div>' +
     '<div class="go" style="background:' + color + '">›</div></a>';
-  return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' +
+  // 大きさの単位：横長の画面では画面の高さ、細い画面では横はばに合わせる（細くしても形がくずれないように）
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>:root{--u:min(1vh,.5625vw)}' + (
     'html,body{margin:0;height:100%}' +
     // タイトルは上の壁のあたり、カードは黒板の下半分のあたりに来るように
     'body{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3.5vh;min-height:100vh;box-sizing:border-box;padding:7vh 0 4vh;' +
@@ -143,17 +144,18 @@ function homeHtml_() {
     'box-shadow:0 1.2vh 3.6vh rgba(0,0,0,.18);transition:transform .15s,box-shadow .15s}' +
     '.card:hover{transform:translateY(-.8vh);box-shadow:0 2vh 4.4vh rgba(0,0,0,.22)}' +
     '.icon{font-size:14vh;line-height:1;flex:none}' +
-    '.tx{flex:1;min-width:0}.t{font-size:5.4vh;font-weight:bold;margin:0 0 1.6vh}' +
+    '.tx{flex:1;min-width:0}.t{font-size:5.4vh;font-weight:bold;margin:0 0 1.6vh;white-space:nowrap}' +
     '.s{font-size:2.5vh;color:#444;line-height:1.7;white-space:nowrap}' +
     '.go{flex:none;width:7vh;height:7vh;border-radius:50%;color:#fff;font-size:5.6vh;line-height:6.4vh;text-align:center;font-weight:bold}' +
     '.hint{margin-top:1.5vh;color:#333;font-size:2.6vh;text-align:center;line-height:1.6;background:rgba(255,255,255,.88);' +
-    'border-radius:99px;padding:1vh 2.6vw;box-shadow:0 .4vh 1.6vh rgba(0,0,0,.1)}' +
+    'border-radius:99px;padding:1vh 2.6vw;box-shadow:0 .4vh 1.6vh rgba(0,0,0,.1)}'
+    ).replace(/(\d*\.?\d+)vh/g, (m, n) => n === '100' ? m : 'calc(' + n + '*var(--u))') +
     '</style></head><body>' +
     '<div class="title"><h1><span class="chair">' + schoolChair_('1.1em') + '</span> ライブ席替え</h1>' +
     '<div class="catch">ドキドキの発表を、<b>みんなでライブで！</b></div></div>' +
     '<div class="row">' +
     card(u.teacher, '⚙️', '準備・設定', '名簿や教室の登録<br>座席表の印刷', '#2f6fd6', 'rgba(220,234,255,.92)') +
-    card(u.board, boardIcon_('17vh', '14vh'), '本番', '電子黒板で、生徒と一緒に<br>希望を聞いて席替え', '#ff6b3d', 'rgba(255,232,218,.92)') +
+    card(u.board, boardIcon_('1.21em', '1em'), '本番', '電子黒板で、生徒と一緒に<br>希望を聞いて席替え', '#ff6b3d', 'rgba(255,232,218,.92)') +
     '</div>' +
     '<div class="hint">🔖 それぞれの画面をブックマークしておくと、次からはこの画面をとばして開けます。</div>' +
     '</body></html>';
