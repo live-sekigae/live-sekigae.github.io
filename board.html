@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html>
 <head>
 
@@ -196,6 +196,10 @@
     background: #2f6fd6; color: #fff; padding: 0.7vh 1.6vw; border-radius: 999px;
     box-shadow: 0 0.4vh 1.2vh rgba(47,111,214,.35); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .legend #msg::before { content: '👆 '; }
+  #overNote { margin: 0.4vh auto 0; width: fit-content; max-width: 100%; font-size: 2.2vh; color: #8a2a00; text-align: center;
+    background: #fff1e0; border: 2px solid #f08a24; border-radius: 1.2vh; padding: 0.5vh 1.4vw; }
+  #overNote b { color: #d32f2f; }
+  #overNote[hidden] { display: none; }
   .legend #msg:empty { visibility: hidden; }
   #shuffleBar { display: flex; justify-content: center; align-items: center; gap: 1.5vw; padding: 0.5vh 1vw 2vh; flex-wrap: nowrap; }
   #shuffleBar button { white-space: nowrap; }
@@ -540,6 +544,7 @@
   </main>
 
   <section id="wishPanel">
+    <div id="overNote" hidden></div>
     <div class="legend">
       <span class="lg fix">席を指定 <b id="cntFix"></b></span>
       <button class="small" id="clearAll">希望をぜんぶ消す</button>
@@ -885,8 +890,10 @@
     const pin = pins();
     const free = info.active.filter(k => !pin[k]).map(k => k.split('-').map(Number));
     const list = Object.values(prefs);
+    const overs = [];   // 希望が席より多いエリア
     const count = (id, type, inZone) => {
       const n = list.filter(p => p.type === type).length, seats = free.filter(inZone).length;
+      if (n > seats) overs.push({ type, n, seats });
       $(id).innerHTML = '<span class="tcy">' + n + '</span>人／<span class="tcy">' + seats + '</span>席';
       $(id).classList.toggle('over', n > seats);
     };
@@ -895,6 +902,14 @@
     count('cntLeft', '左', ([, c]) => c <= info.leftLimit);
     count('cntRight', '右', ([, c]) => c >= info.rightLimit);
     $('cntFix').textContent = list.filter(p => p.type === '固定').length + '人';
+    // 希望が席より多いときの説明（くじで決まることを、みんなにわかるように）
+    const on = $('overNote');
+    if (overs.length) {
+      const nm = { '前': '前エリア', '後ろ': '後ろエリア', '左': '左エリア', '右': '右エリア' };
+      const what = overs.map(o => '<b>' + nm[o.type] + '</b>は希望' + o.n + '人で、席は' + o.seats + 'つ').join('。');
+      on.innerHTML = '🎲 ' + what + '。席替えのときに<b>くじ引き</b>で入る人を決めます。外れた人は、なるべくそのエリアの近くの席になります。';
+      on.hidden = false;
+    } else on.hidden = true;
     document.querySelectorAll('button.lg.bulk').forEach(b => b.classList.toggle('on', bulk === b.dataset.t));
     chips.classList.toggle('bulking', !!bulk);
     lightZone(bulk);
@@ -902,6 +917,7 @@
 
   /* ---------- 希望を聞く ---------- */
   // 「前エリア希望」「後ろエリア希望」のボタン：押すと、希望する人をポンポン選べる（もう一度押すと終わり）
+  const WISH_GUIDE = '名前を、座席かエリアのボタンへドラッグしてください（名前をタッチしても選べます）';
   function lightZone(t) {
     const z = { '前': 'front', '後ろ': 'back', '左': 'left', '右': 'right' }[t];
     ['front', 'back', 'left', 'right'].forEach(k => document.body.classList.toggle('hl-' + k, k === z));
@@ -913,7 +929,7 @@
       if (busy) return;
       bulk = bulk === b.dataset.t ? null : b.dataset.t;
       picking = null;
-      say(bulk ? AREA_NAME[bulk] + 'を希望する人の名前を、つぎつぎにタッチしてください（終わったら、光っているボタンをもう一度押す）' : '');
+      say(bulk ? AREA_NAME[bulk] + 'を希望する人の名前を、つぎつぎにタッチしてください（終わったら、光っているボタンをもう一度押す）' : WISH_GUIDE);
       draw();
     };
   });
@@ -1071,7 +1087,7 @@
     bulk = null;
     $('elapsed').hidden = true;
     mode = 'wish'; cells = null; picking = null; endOrderView();
-    say('名前を、座席かエリアのボタンへドラッグしてください（名前をタッチしても選べます）');
+    say(WISH_GUIDE);
     draw();
   };
   $('tabShuffle').onclick = () => {
@@ -2997,7 +3013,7 @@
     .withSuccessHandler(d => {
       waitBox('');
       applyInfo(d);
-      if (!d.error) say('名前を、座席かエリアのボタンへドラッグしてください（名前をタッチしても選べます）');
+      if (!d.error) say(WISH_GUIDE);
     })
     .withFailureHandler(() => { waitBox(''); say('読み込めませんでした。ページを再読み込みしてください。'); })
     .bInit('');
