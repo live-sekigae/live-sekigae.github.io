@@ -56,11 +56,8 @@
   }
   /* 黒板（まん中）と教卓（左・まん中・右） */
   .front.top, .front.bottom { position: relative; width: 100%; height: 7.5vh; flex: none; }
-  /* 希望を聞く画面：教卓が左右の端にあるときは、前（後ろ）エリアのボタンを教卓の横の高さまで寄せて、机を広くする */
   #gridWrap { position: relative; z-index: 1; }   /* 教卓の欄より手前に（重ねたボタンにドロップできるように） */
   .front.top, .front.bottom { pointer-events: none; }
-  body.wishMode.deskSide:not(.isFlip) #gridWrap { margin-top: calc(-1vh - 4.6vh); }
-  body.wishMode.deskSide.isFlip #gridWrap { margin-bottom: calc(-1vh - 4.6vh); }
   .front .board { display: none !important; }   /* 黒板の絵は出さない */
   .front .board { position: absolute; left: 50%; transform: translateX(-50%); width: 46vw; height: 4.2vh;
     background: #2f6b4f; border: 0.6vh solid #a0703c; border-radius: 0.6vh; box-shadow: inset 0 0 1.5vh rgba(0,0,0,.35); }
@@ -830,9 +827,7 @@
     // 教卓の位置（生徒から見て左・真ん中・右。教卓から見た向きでは左右が逆になる）
     const side = { '左': 'p-left', '真ん中': 'p-center', '右': 'p-right' };
     const flip = { '左': '右', '真ん中': '真ん中', '右': '左' };
-    const pos = info.deskPos || '左';
-    document.body.classList.toggle('deskSide', pos !== '真ん中');
-    $('deskTop').querySelector('.tdesk').className = 'tdesk ' + side[pos];
+    const pos = info.deskPos || '左';    $('deskTop').querySelector('.tdesk').className = 'tdesk ' + side[pos];
     $('deskBottom').querySelector('.tdesk').className = 'tdesk ' + side[flip[pos]];
     placeDesk();
     if (mode === 'wish') drawChips();
