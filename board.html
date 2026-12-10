@@ -73,23 +73,27 @@
   .front .tdesk.p-center { left: 50%; transform: translateX(-50%); }
   #grid { flex: 1; min-height: 0; width: 100%; max-width: 1700px; display: grid; gap: 1vh 1vw; }
   .seat {
-    background: #fff; border: 3px solid #7aa7e0; border-radius: 12px;
+    background: rgba(255,255,255,.94); border: 2px solid #c6d3e8; border-radius: 12px; box-shadow: 0 0.5vh 1.2vh rgba(28,52,96,.10);
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     overflow: hidden; position: relative;
   }
-  .seat.zone-front { background: #e3efff; }
-  .seat.zone-back  { background: #e5f6e5; }
-  .seat.zone-left  { background: #fff0d6; }
-  .seat.zone-right { background: #f3e6f8; }
-  .seat.zone-front.zone-left  { background: linear-gradient(135deg, #e3efff 50%, #fff0d6 50%); }
-  .seat.zone-front.zone-right { background: linear-gradient(135deg, #e3efff 50%, #f3e6f8 50%); }
-  .seat.zone-back.zone-left   { background: linear-gradient(135deg, #e5f6e5 50%, #fff0d6 50%); }
-  .seat.zone-back.zone-right  { background: linear-gradient(135deg, #e5f6e5 50%, #f3e6f8 50%); }
+  /* エリアは、机を塗らずに細い色の帯で見せる（前・後ろ＝下の帯、左・右＝外側の帯） */
+  .seat.zone-front::before, .seat.zone-back::before, .seat.zone-left::after, .seat.zone-right::after {
+    content: ''; position: absolute; pointer-events: none;
+  }
+  .seat.zone-front::before, .seat.zone-back::before { left: 0; right: 0; bottom: 0; height: 0.8vh; }
+  .seat.zone-front::before { background: #4f8ff0; }
+  .seat.zone-back::before  { background: #43b77a; }
+  .seat.zone-left::after, .seat.zone-right::after { top: 0; bottom: 0; width: 0.8vh; }
+  .seat.zone-left::after  { left: 0; background: #f2a531; }
+  .seat.zone-right::after { right: 0; background: #a774dc; }
+  body.isFlip .seat.zone-left::after  { left: auto; right: 0; }
+  body.isFlip .seat.zone-right::after { right: auto; left: 0; }
   .seat.pinned { border-color: #f08a24; }
   .seat .no { font-size: 1.7vh; color: #666; line-height: 1.2; }
   .seat .name { font-weight: bold; white-space: nowrap; line-height: 1.2; }
-  .seat.empty { background: transparent; border: 3px dashed #ccc; }
-  .seat.aisle { background: transparent; border: none; }
+  .seat.empty { background: transparent; border: 2px dashed #ccc; box-shadow: none; }
+  .seat.aisle { background: transparent; border: none; box-shadow: none; }
   .seat.spin .name { color: #999; }
   .seat.pop { animation: pop .45s ease; border-color: #4caf50; }
   body.picking .seat:not(.empty) { cursor: pointer; outline: 3px dashed #f08a24; outline-offset: 2px; }
@@ -101,29 +105,32 @@
 
   /* 希望を聞くパネル */
   #wishPanel { padding: 0 2vw 1vh; max-height: 34vh; display: flex; flex-direction: column; gap: 0.8vh; }
-  .legend { display: flex; align-items: center; gap: 1.5vw; font-size: 2.1vh; flex-wrap: wrap; }
-  .lg { padding: 0.3vh 1vw; border-radius: 8px; border: 2px solid transparent; }
-  .lg.front { background: #e3efff; border-color: #7aa7e0; }
-  .lg.back  { background: #e5f6e5; border-color: #6fbf73; }
-  .lg.left  { background: #fff0d6; border-color: #e0a640; }
-  .lg.right { background: #f3e6f8; border-color: #b07cc6; }
-  .lg.fix   { background: #fff1e0; border-color: #f08a24; }
-  button.lg.bulk { font: inherit; cursor: pointer; box-shadow: 0 0.4vh 0 rgba(0,0,0,.15); }
-  button.lg.bulk:hover { filter: brightness(0.96); }
-  button.lg.bulk.on { border-width: 3px; box-shadow: 0 0 0 0.5vh rgba(255,107,61,.55); font-weight: bold; }
-  button.lg.bulk.on::after { content: '　← 選び終わったら、もう一度押す'; color: #c4461f; font-size: 1.8vh; }
+  .legend { display: flex; align-items: center; gap: 0.7vw; font-size: 2vh; flex-wrap: wrap; padding: 0.6vh 0.3vw; }
+  .lg { --c: #f08a24; flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 0.5vw; padding: 0.7vh 1vw; border-radius: 999px;
+    background: rgba(255,255,255,.92); border: 1.5px solid #dbe2ee; color: #334; }
+  .lg::before { content: ''; width: 1.3vh; height: 1.3vh; border-radius: 50%; background: var(--c); flex: none; }
+  .lg b { font-weight: bold; color: #222; }
+  .lg.front { --c: #4f8ff0; } .lg.back { --c: #43b77a; } .lg.left { --c: #f2a531; } .lg.right { --c: #a774dc; }
+  button.lg.bulk { font: inherit; cursor: pointer; box-shadow: 0 0.3vh 0.8vh rgba(28,52,96,.10); }
+  button.lg.bulk:hover { border-color: var(--c); }
+  button.lg.bulk.on { border: 2px solid var(--c); box-shadow: 0 0 0 0.5vh color-mix(in srgb, var(--c) 30%, transparent); font-weight: bold; }
+  #clearAll { flex: none; white-space: nowrap; margin-left: auto; background: transparent; color: #667; text-decoration: underline; text-underline-offset: 0.4vh; }
   #chips.bulking .chip { cursor: copy; }
-  .over { color: #d32f2f; }
-  #chips { overflow-y: auto; display: flex; flex-wrap: wrap; gap: 0.8vh 0.6vw; align-content: flex-start; }
+  .over { color: #d32f2f !important; }
+  #chips { overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.6vw, 1fr)); gap: 0.7vh 0.5vw; align-content: start; }
   .chip {
-    font-size: 2.1vh; padding: 0.7vh 1.1vw; border-radius: 10px;
-    background: #fff; border: 2px solid #ccc; color: #222;
+    --c: transparent; display: flex; align-items: center; gap: 0.5vw; min-width: 0;
+    font-size: 2.1vh; padding: 0.6vh 0.6vw; border-radius: 1vh; text-align: left;
+    background: rgba(255,255,255,.92); border: 1.5px solid #dbe2ee; color: #222; box-shadow: 0 0.2vh 0.5vh rgba(28,52,96,.06);
   }
-  .chip.front { background: #e3efff; border-color: #7aa7e0; }
-  .chip.back  { background: #e5f6e5; border-color: #6fbf73; }
-  .chip.left  { background: #fff0d6; border-color: #e0a640; }
-  .chip.right { background: #f3e6f8; border-color: #b07cc6; }
-  .chip.fix   { background: #fff1e0; border-color: #f08a24; }
+  .chip .cno { flex: none; min-width: 3.4vh; padding: 0.2vh 0.3vw; border-radius: 0.7vh; background: #eef2f8; color: #667;
+    font-size: 1.6vh; font-weight: bold; text-align: center; }
+  .chip .cnm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: bold; }
+  .chip.front { --c: #4f8ff0; } .chip.back { --c: #43b77a; } .chip.left { --c: #f2a531; } .chip.right { --c: #a774dc; } .chip.fix { --c: #f08a24; }
+  .chip.front, .chip.back, .chip.left, .chip.right, .chip.fix {
+    border-color: var(--c); background: color-mix(in srgb, var(--c) 12%, #fff);
+  }
+  .chip.front .cno, .chip.back .cno, .chip.left .cno, .chip.right .cno, .chip.fix .cno { background: var(--c); color: #fff; }
   .small { font-size: 1.9vh; padding: 0.6vh 1.2vw; background: #e3e8f0; color: #333; }
 
   #msg { font-size: 2.6vh; min-height: 3.4vh; text-align: center; font-weight: bold; color: #444; }
@@ -310,6 +317,26 @@
   .b-front { background: #cfe2ff; } .b-back { background: #d4f0d4; }
   .b-left { background: #ffe6b8; } .b-right { background: #ecd5f5; }
   .b-fix { background: #ffe0bd; } .b-none { background: #eee; }
+  /* 希望を選ぶ窓：ボタンを教室の形に置く（黒板が上＝前。向きを変えると上下・左右も入れかわる） */
+  #overlay .wish-map { grid-template-columns: 15vw 24vw 15vw; gap: 1.2vh 1vw; align-items: stretch;
+    grid-template-areas: "board board board" ". front ." "left mid right" ". back ." "cancel cancel cancel"; }
+  body.isFlip #overlay .wish-map {
+    grid-template-areas: ". back ." "right mid left" ". front ." "board board board" "cancel cancel cancel"; }
+  #overlay .wm-board { grid-area: board; justify-self: center; width: 70%; padding: 0.6vh 0; border-radius: 0.8vh;
+    background: #2f6b4f; border: 0.5vh solid #a0703c; color: #fff; font-size: 2vh; letter-spacing: 0.6em; }
+  #overlay .wish-map button { --c: #9aa5b8; font-weight: bold; color: #223; border-radius: 1.6vh;
+    background: color-mix(in srgb, var(--c) 14%, #fff); border: 2px solid var(--c); }
+  #overlay .wish-map button:hover { background: color-mix(in srgb, var(--c) 26%, #fff); }
+  #overlay .wish-map .b-front { grid-area: front; --c: #4f8ff0; }
+  #overlay .wish-map .b-back  { grid-area: back;  --c: #43b77a; }
+  #overlay .wish-map .b-left  { grid-area: left;  --c: #f2a531; padding: 1.6vh 0.5vw; }
+  #overlay .wish-map .b-right { grid-area: right; --c: #a774dc; padding: 1.6vh 0.5vw; }
+  #overlay .wm-mid { grid-area: mid; display: flex; flex-direction: column; justify-content: center; gap: 1vh;
+    padding: 1.4vh 1.2vw; border: 2px dashed #d3dceb; border-radius: 1.6vh; background: #f7f9fc; }
+  #overlay .wm-mid button { font-size: 2.3vh; padding: 1.2vh 1vw; }
+  #overlay .wish-map .b-fix  { --c: #f08a24; }
+  #overlay .wish-map .b-none { --c: #c9d0db; background: #fff; color: #556; }
+  #overlay .wish-map .b-cancel, #overlay .wish-map .b-cancel:hover { grid-area: cancel; border: none; background: transparent; color: #666; font-weight: normal; }
   /* ---------- ドキドキ演出 ---------- */
   #count {
     position: fixed; inset: 0; z-index: 50; pointer-events: none;
@@ -445,11 +472,11 @@
 
   <section id="wishPanel">
     <div class="legend">
-      <button class="lg front bulk" data-t="前" title="押すと、前エリアを希望する人をまとめて選べます">👆 前エリア希望：<b id="cntFront"></b></button>
-      <button class="lg back bulk" data-t="後ろ" title="押すと、後ろエリアを希望する人をまとめて選べます">👆 後ろエリア希望：<b id="cntBack"></b></button>
-      <button class="lg left bulk" data-t="左" title="押すと、左の列エリア（黒板に向かって左）を希望する人をまとめて選べます">👆 左の列希望：<b id="cntLeft"></b></button>
-      <button class="lg right bulk" data-t="右" title="押すと、右の列エリア（黒板に向かって右）を希望する人をまとめて選べます">👆 右の列希望：<b id="cntRight"></b></button>
-      <span class="lg fix">席を指定：<b id="cntFix"></b></span>
+      <button class="lg front bulk" data-t="前" title="押すと、前エリアを希望する人をまとめて選べます">前エリア希望 <b id="cntFront"></b></button>
+      <button class="lg back bulk" data-t="後ろ" title="押すと、後ろエリアを希望する人をまとめて選べます">後ろエリア希望 <b id="cntBack"></b></button>
+      <button class="lg left bulk" data-t="左" title="押すと、左エリア（黒板に向かって左）を希望する人をまとめて選べます">左エリア希望 <b id="cntLeft"></b></button>
+      <button class="lg right bulk" data-t="右" title="押すと、右エリア（黒板に向かって右）を希望する人をまとめて選べます">右エリア希望 <b id="cntRight"></b></button>
+      <span class="lg fix">席を指定 <b id="cntFix"></b></span>
       <button class="small" id="clearAll">希望をぜんぶ消す</button>
     </div>
     <div id="chips"></div>
@@ -531,13 +558,16 @@
   <div id="overlay" hidden>
     <div class="pop-box">
       <div id="popTitle"></div>
-      <div class="pop-btns">
+      <div class="pop-btns wish-map">
+        <div class="wm-board">黒板</div>
         <button class="b-front" data-t="前">前エリア</button>
+        <button class="b-left" data-t="左">左エリア</button>
+        <div class="wm-mid">
+          <button class="b-fix" data-t="固定">📌 席を指定</button>
+          <button class="b-none" data-t="なし">希望なし</button>
+        </div>
+        <button class="b-right" data-t="右">右エリア</button>
         <button class="b-back" data-t="後ろ">後ろエリア</button>
-        <button class="b-left" data-t="左">左の列</button>
-        <button class="b-right" data-t="右">右の列</button>
-        <button class="b-fix" data-t="固定">席を指定</button>
-        <button class="b-none" data-t="なし">希望なし</button>
         <button class="b-cancel" data-t="cancel">やめる</button>
       </div>
     </div>
@@ -596,7 +626,7 @@
     else if (info.rightLimit && c >= info.rightLimit) z.push('zone-right');
     return z;
   }
-  const AREA_NAME = { '前': '前エリア', '後ろ': '後ろエリア', '左': '左の列エリア（黒板に向かって左）', '右': '右の列エリア（黒板に向かって右）' };
+  const AREA_NAME = { '前': '前エリア', '後ろ': '後ろエリア', '左': '左エリア（黒板に向かって左）', '右': '右エリア（黒板に向かって右）' };
 
   // 机が1台もない列・行（通路）は細くする
   function tracks(n, used) {
@@ -664,6 +694,7 @@
     $('shuffleBar').style.display = mode === 'shuffle' ? '' : 'none';
     $('printBtns').style.display = cells && !busy ? '' : 'none';
     document.body.classList.toggle('picking', !!picking);
+    document.body.classList.toggle('isFlip', !!flipped);
 
     const deskSet = new Set(info.desks);
     grid.style.gridTemplateColumns = tracks(info.cols, new Set(info.desks.map(k => Number(k.split('-')[1]))));
@@ -755,7 +786,7 @@
       const p = prefs[s.id];
       const b = document.createElement('button');
       b.className = 'chip' + (p ? ' ' + { '前': 'front', '後ろ': 'back', '左': 'left', '右': 'right', '固定': 'fix' }[p.type] : '');
-      b.innerHTML = esc(s.no) + ' ' + esc(dn(s.id)) + (p && p.type === '固定' ? ' 📌' : '');
+      b.innerHTML = '<span class="cno">' + esc(s.no) + '</span><span class="cnm">' + esc(dn(s.id)) + (p && p.type === '固定' ? ' 📌' : '') + '</span>';
       b.onclick = () => openPop(s);
       chips.appendChild(b);
     });
@@ -785,7 +816,7 @@
       if (busy) return;
       bulk = bulk === b.dataset.t ? null : b.dataset.t;
       picking = null;
-      say(bulk ? AREA_NAME[bulk] + 'を希望する人の名前を、つぎつぎにタッチしてください（もう一度タッチすると取り消し）' : '');
+      say(bulk ? AREA_NAME[bulk] + 'を希望する人の名前を、つぎつぎにタッチしてください（終わったら、光っているボタンをもう一度押す）' : '');
       draw();
     };
   });
