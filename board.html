@@ -158,6 +158,13 @@
   }
   .chip .cno { flex: none; min-width: 3.4vh; padding: 0.2vh 0.3vw; border-radius: 0.7vh; background: #eef2f8; color: #667;
     font-size: 1.6vh; font-weight: bold; text-align: center; }
+  /* 名前はまん中、しるしは名前の左に添える（机と同じ並び） */
+  .chip .cw { position: relative; display: inline-block; max-width: 100%; }
+  .chip .cw .cnm { display: block; }
+  .chip .cpre { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); padding-right: 0.25vw; display: flex; align-items: center; }
+  .chip .cmk { flex: none; width: 2.3vh; height: 2.3vh; border-radius: 50%; background: var(--c); color: #fff;
+    font-size: 1.5vh; font-weight: bold; line-height: 2.3vh; text-align: center; }
+  .chip .cpin { flex: none; font-size: 1.6vh; line-height: 1; }
   /* ドラッグ＆ドロップ */
   body.wishMode main { user-select: none; -webkit-user-select: none; }
   .chip { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
@@ -860,7 +867,10 @@
       const p = prefs[s.id];
       const b = document.createElement('button');
       b.className = 'chip' + (p ? ' ' + { '前': 'front', '後ろ': 'back', '左': 'left', '右': 'right', '固定': 'fix' }[p.type] : '');
-      b.innerHTML = '<span class="cnm">' + esc(dn(s.id)) + (p && p.type === '固定' ? ' 📌' : '') + '</span>';
+      // 名前の左に、希望のしるし（📌・前・後・左・右）
+      const mk = !p ? '' : p.type === '固定' ? '<span class="cpin">📌</span>'
+               : '<span class="cmk">' + { '前': '前', '後ろ': '後', '左': '左', '右': '右' }[p.type] + '</span>';
+      b.innerHTML = '<span class="cw">' + (mk ? '<span class="cpre">' + mk + '</span>' : '') + '<span class="cnm">' + esc(dn(s.id)) + '</span></span>';
       b.onclick = () => { if (dragJustEnded) return; openPop(s); };
       b.onpointerdown = e => dragStart(e, s, b);
       chips.appendChild(b);
