@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html>
 <head>
 
@@ -117,9 +117,9 @@
   body.isFlip .seat.zone-left::after  { left: auto; right: 0; }
   body.isFlip .seat.zone-right::after { right: auto; left: 0; }
   .seat.pinned { border-color: #f08a24; }
-  .seat .nrow { display: flex; align-items: baseline; justify-content: center; gap: 0.25em; white-space: nowrap; line-height: 1.2; }
+  .seat .nrow { display: flex; align-items: baseline; justify-content: center; gap: 0.15em; white-space: nowrap; line-height: 1.2; }
   .seat .nrow .no { font-size: 0.55em; color: #777; font-weight: bold; }
-  .seat .nrow .mk { font-size: 0.6em; }
+  .seat .nrow .mk { font-size: 0.6em; align-self: center; line-height: 1; display: flex; align-items: center; }
   .seat .nrow .name { font-size: 1em; }
   .seat .name { font-weight: bold; white-space: nowrap; line-height: 1.2; }
   .seat.empty { background: transparent; border: 2px dashed #ccc; box-shadow: none; }
@@ -155,6 +155,21 @@
   }
   .chip .cno { flex: none; min-width: 3.4vh; padding: 0.2vh 0.3vw; border-radius: 0.7vh; background: #eef2f8; color: #667;
     font-size: 1.6vh; font-weight: bold; text-align: center; }
+  /* ドラッグ＆ドロップ */
+  body.wishMode main { user-select: none; -webkit-user-select: none; }
+  .chip { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+  .chip.dragging { opacity: .35; }
+  .dragGhost { position: fixed; z-index: 9999; pointer-events: none; transform: translate(-50%, -60%) rotate(-3deg);
+    padding: 1vh 1.6vw; border-radius: 1.2vh; background: #fff; border: 2px solid #2f6fd6; font-size: 2.8vh; font-weight: bold; color: #223;
+    box-shadow: 0 1.2vh 3vh rgba(28,52,96,.3); white-space: nowrap; }
+  body.isDragging, body.isDragging * { cursor: grabbing !important; }
+  body.isDragging .seat:not(.aisle):not(.empty) { outline: 2px dashed #9fb4d6; outline-offset: 2px; }
+  body.isDragging .zslot .lg { box-shadow: 0 0 0 0.3vh color-mix(in srgb, var(--c) 30%, transparent); }
+  .seat.dropHere { outline: none !important; border-color: #f08a24 !important; background: #fff4e6 !important;
+    box-shadow: 0 0 0 0.45vh rgba(240,138,36,.45), 0 0 3vh rgba(240,138,36,.7) !important; transform: scale(1.04); }
+  .zslot .lg.dropHere { background: color-mix(in srgb, var(--c) 35%, #fff); transform: scale(1.06);
+    box-shadow: 0 0 0 0.45vh color-mix(in srgb, var(--c) 45%, transparent), 0 0 3vh var(--c) !important; }
+  #chips.dropHere { outline: 3px dashed #9aa6b8; outline-offset: 0.4vh; border-radius: 1vh; background: rgba(255,255,255,.5); }
   .chip .cnm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: bold; }
   .chip.front { --c: #4f8ff0; } .chip.back { --c: #43b77a; } .chip.left { --c: #f2a531; } .chip.right { --c: #a774dc; } .chip.fix { --c: #f08a24; }
   .chip.front, .chip.back, .chip.left, .chip.right, .chip.fix {
@@ -715,8 +730,8 @@
   function setName(el, no, name, mark) {
     // 番号・名前・ピンを横一列に（番号とピンは名前より小さく）
     el.innerHTML = '<div class="nrow">' + (no !== '' && no != null ? '<span class="no">' + esc(no) + '</span>' : '') +
-                   '<span class="name">' + esc(name) + '</span>' +
-                   (mark ? '<span class="mk">' + mark + '</span>' : '') + '</div>';
+                   (mark ? '<span class="mk">' + mark + '</span>' : '') +
+                   '<span class="name">' + esc(name) + '</span></div>';
     fit(el);
   }
 
@@ -769,7 +784,7 @@
             setName(d, x ? x.no : '', x ? dn(x.id) : '', pin[k] ? '📌' : '');
           } else if (pin[k]) {
             const s = byId[pin[k]];
-            setName(d, s.no, dn(s.id), '📌');
+            setName(d, '', dn(s.id), '📌');   // 希望を聞く画面では、番号は出さない
             d.classList.add('pinned');
           } else {
             setName(d, '', mode === 'wish' ? '' : '？');
@@ -832,7 +847,8 @@
       const b = document.createElement('button');
       b.className = 'chip' + (p ? ' ' + { '前': 'front', '後ろ': 'back', '左': 'left', '右': 'right', '固定': 'fix' }[p.type] : '');
       b.innerHTML = '<span class="cnm">' + esc(dn(s.id)) + (p && p.type === '固定' ? ' 📌' : '') + '</span>';
-      b.onclick = () => openPop(s);
+      b.onclick = () => { if (dragJustEnded) return; openPop(s); };
+      b.onpointerdown = e => dragStart(e, s, b);
       chips.appendChild(b);
     });
 
@@ -909,6 +925,73 @@
     };
   });
 
+  /* 名前のカードを、座席やエリアのボタンへドラッグ＆ドロップ（指でもマウスでも） */
+  let drag = null, dragJustEnded = false;
+  function dragStart(e, s, chip) {
+    if (busy || mode !== 'wish' || bulk || e.button > 0) return;
+    drag = { s, chip, x: e.clientX, y: e.clientY, on: false, ghost: null, target: null };
+    try { chip.setPointerCapture(e.pointerId); } catch (_) {}
+    chip.onpointermove = dragMove;
+    chip.onpointerup = chip.onpointercancel = dragEnd;
+  }
+  function dropTargetAt(x, y) {
+    const el = document.elementFromPoint(x, y);
+    if (!el) return null;
+    const seat = el.closest('.seat');
+    if (seat && !seat.classList.contains('aisle') && !seat.classList.contains('empty') && seat.dataset.key) return { kind: 'seat', el: seat };
+    const area = el.closest('button.lg.bulk');
+    if (area) return { kind: 'area', el: area, t: area.dataset.t };
+    if (el.closest('#chips')) return { kind: 'none', el: $('chips') };
+    return null;
+  }
+  function dragMove(e) {
+    if (!drag) return;
+    if (!drag.on) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return;
+      drag.on = true;
+      const g = drag.ghost = document.createElement('div');
+      g.className = 'dragGhost';
+      g.textContent = dn(drag.s.id);
+      document.body.appendChild(g);
+      drag.chip.classList.add('dragging');
+      document.body.classList.add('isDragging');
+    }
+    drag.ghost.style.left = e.clientX + 'px';
+    drag.ghost.style.top = e.clientY + 'px';
+    const t = dropTargetAt(e.clientX, e.clientY);
+    if (drag.target && (!t || t.el !== drag.target.el)) drag.target.el.classList.remove('dropHere');
+    if (t) t.el.classList.add('dropHere');
+    lightZone(t && t.kind === 'area' ? t.t : null);
+    drag.target = t;
+  }
+  function dragEnd(e) {
+    const d = drag;
+    drag = null;
+    if (!d) return;
+    d.chip.onpointermove = d.chip.onpointerup = d.chip.onpointercancel = null;
+    if (!d.on) return;   // 動かしていなければ、ふつうのタッチ
+    dragJustEnded = true; setTimeout(() => { dragJustEnded = false; }, 50);
+    d.ghost.remove();
+    d.chip.classList.remove('dragging');
+    document.body.classList.remove('isDragging');
+    if (d.target) d.target.el.classList.remove('dropHere');
+    lightZone(null);
+    const t = e.type === 'pointerup' ? dropTargetAt(e.clientX, e.clientY) : null;
+    if (!t) return;
+    picking = null;
+    if (t.kind === 'seat') {
+      const [r, c] = t.el.dataset.key.split('-').map(Number);
+      picking = d.s.id;
+      onSeatClick(r, c);
+      return;
+    }
+    if (t.kind === 'area') prefs[d.s.id] = { type: t.t };
+    else delete prefs[d.s.id];   // 名前の並びへもどしたら「希望なし」
+    say('');
+    save();
+    draw();
+  }
+
   function onSeatClick(r, c) {
     if (mode !== 'wish' || !picking) return;
     const k = seatKey(r, c);
@@ -959,7 +1042,7 @@
     bulk = null;
     $('elapsed').hidden = true;
     mode = 'wish'; cells = null; picking = null; endOrderView();
-    say('名前をタッチして、希望を選んでください');
+    say('名前を、座席かエリアのボタンへドラッグしてください（名前をタッチしても選べます）');
     draw();
   };
   $('tabShuffle').onclick = () => {
@@ -2885,7 +2968,7 @@
     .withSuccessHandler(d => {
       waitBox('');
       applyInfo(d);
-      if (!d.error) say('名前をタッチして、希望を選んでください');
+      if (!d.error) say('名前を、座席かエリアのボタンへドラッグしてください（名前をタッチしても選べます）');
     })
     .withFailureHandler(() => { waitBox(''); say('読み込めませんでした。ページを再読み込みしてください。'); })
     .bInit('');
