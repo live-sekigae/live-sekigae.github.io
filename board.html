@@ -119,7 +119,10 @@
   .seat.pinned { border-color: #f08a24; }
   .seat .nrow { display: flex; align-items: baseline; justify-content: center; gap: 0.15em; white-space: nowrap; line-height: 1.2; }
   .seat .nrow .no { font-size: 0.55em; color: #777; font-weight: bold; }
-  .seat .nrow .mk { font-size: 0.6em; align-self: center; line-height: 1; display: flex; align-items: center; }
+  .seat .nrow .nw { position: relative; display: inline-block; }
+  .seat .nrow .pre { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); padding-right: 0.15em;
+    display: flex; align-items: center; gap: 0.15em; white-space: nowrap; line-height: 1; }
+  .seat .nrow .mk { font-size: 0.6em; line-height: 1; }
   .seat .nrow .name { font-size: 1em; }
   .seat .name { font-weight: bold; white-space: nowrap; line-height: 1.2; }
   .seat.empty { background: transparent; border: 2px dashed #ccc; box-shadow: none; }
@@ -721,7 +724,9 @@
     const w = el.clientWidth * 0.9;
     let size = Math.min(el.clientHeight * (el.querySelector('.nrow') ? 0.62 : 0.48), 140);
     nameEl.style.fontSize = size + 'px';
-    while (nameEl.scrollWidth > w && size > 8) {
+    const pre = el.querySelector('.pre');
+    const need = () => nameEl.scrollWidth + (pre ? pre.offsetWidth * 2 : 0);   // 左右同じだけ余白をとる
+    while (need() > w && size > 8) {
       size *= 0.9;
       nameEl.style.fontSize = size + 'px';
     }
@@ -729,9 +734,11 @@
 
   function setName(el, no, name, mark) {
     // 番号・名前・ピンを横一列に（番号とピンは名前より小さく）
-    el.innerHTML = '<div class="nrow">' + (no !== '' && no != null ? '<span class="no">' + esc(no) + '</span>' : '') +
-                   (mark ? '<span class="mk">' + mark + '</span>' : '') +
-                   '<span class="name">' + esc(name) + '</span></div>';
+    // 名前をまん中にそろえ、番号とピンは名前の左に添える
+    const pre = (no !== '' && no != null ? '<span class="no">' + esc(no) + '</span>' : '') +
+                (mark ? '<span class="mk">' + mark + '</span>' : '');
+    el.innerHTML = '<div class="nrow"><span class="nw">' + (pre ? '<span class="pre">' + pre + '</span>' : '') +
+                   '<span class="name">' + esc(name) + '</span></span></div>';
     fit(el);
   }
 
@@ -784,7 +791,7 @@
             setName(d, x ? x.no : '', x ? dn(x.id) : '', pin[k] ? '📌' : '');
           } else if (pin[k]) {
             const s = byId[pin[k]];
-            setName(d, '', dn(s.id), '📌');   // 希望を聞く画面では、番号は出さない
+            setName(d, mode === 'wish' ? '' : s.no, dn(s.id), '📌');   // 希望を聞く画面では、番号は出さない
             d.classList.add('pinned');
           } else {
             setName(d, '', mode === 'wish' ? '' : '？');
