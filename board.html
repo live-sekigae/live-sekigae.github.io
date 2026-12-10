@@ -193,7 +193,11 @@
 
   #msg { font-size: 2.6vh; min-height: 3.4vh; text-align: center; font-weight: bold; color: #444; }
   #msgHome { display: none; }
-  .legend #msg { flex: 1; min-width: 0; min-height: 0; font-size: 2.3vh; }
+  .legend #msg { flex: 0 1 auto; margin: 0 auto; min-width: 0; min-height: 0; font-size: 2.4vh;
+    background: #2f6fd6; color: #fff; padding: 0.7vh 1.6vw; border-radius: 999px;
+    box-shadow: 0 0.4vh 1.2vh rgba(47,111,214,.35); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .legend #msg::before { content: '👆 '; }
+  .legend #msg:empty { visibility: hidden; }
   #shuffleBar { display: flex; justify-content: center; align-items: center; gap: 1.5vw; padding: 0.5vh 1vw 2vh; flex-wrap: nowrap; }
   #shuffleBar button { white-space: nowrap; }
   #printBtns { display: flex; flex-direction: column; gap: 0.6vh; }
