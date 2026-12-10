@@ -126,6 +126,8 @@
   .seat .nrow .pre { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); padding-right: 0.15em;
     display: flex; align-items: center; gap: 0.15em; white-space: nowrap; line-height: 1; }
   .seat .nrow .mk { font-size: 0.6em; line-height: 1; }
+  .seat .nrow.tight .nw { display: inline-flex; align-items: center; }
+  .seat .nrow.tight .pre { position: static; transform: none; }
   .seat .nrow .name { font-size: 1em; }
   .seat .name { font-weight: bold; white-space: nowrap; line-height: 1.2; }
   .seat.empty { background: transparent; border: 2px dashed #ccc; box-shadow: none; }
@@ -165,6 +167,9 @@
   .chip .cw { position: relative; display: inline-block; max-width: 100%; }
   .chip .cw .cnm { display: block; }
   .chip .cpre { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); padding-right: 0.25vw; display: flex; align-items: center; }
+  .chip.tight .cw { display: flex; align-items: center; min-width: 0; }
+  .chip.tight .cpre { position: static; transform: none; flex: none; }
+  .chip.tight .cnm { min-width: 0; }
   .chip .cmk { flex: none; width: 2.3vh; height: 2.3vh; border-radius: 50%; background: var(--c); color: #fff;
     font-size: 1.5vh; font-weight: bold; line-height: 2.3vh; text-align: center; }
   .chip .cpin { flex: none; font-size: 1.6vh; line-height: 1; }
@@ -743,14 +748,23 @@
   function fit(el) {
     const nameEl = el.querySelector('.nrow') || el.querySelector('.name');
     if (!nameEl || !el.isConnected) return;
-    const w = el.clientWidth * 0.9;
-    let size = Math.min(el.clientHeight * (el.querySelector('.nrow') ? 0.62 : 0.48), 140);
-    nameEl.style.fontSize = size + 'px';
+    const w = el.clientWidth * 0.84;   // 左右に少しゆとりを残す
+    const max = Math.min(el.clientHeight * (el.querySelector('.nrow') ? 0.58 : 0.48), 140);
     const pre = el.querySelector('.pre');
-    const need = () => nameEl.scrollWidth + (pre ? pre.offsetWidth * 2 : 0);   // 左右同じだけ余白をとる
-    while (need() > w && size > 8) {
-      size *= 0.9;
+    // ふつう：名前をまん中に、しるしは左に添える（左右同じだけ場所をとる）
+    // 入りきらないとき：「しるし＋名前」をまとめてまん中にそろえ、そのぶん文字を大きく保つ
+    const tryFit = tight => {
+      nameEl.classList.toggle('tight', tight);
+      let size = max;
       nameEl.style.fontSize = size + 'px';
+      const need = () => nameEl.scrollWidth + (pre && !tight ? pre.offsetWidth * 2 : 0);
+      while (need() > w && size > 8) { size *= 0.95; nameEl.style.fontSize = size + 'px'; }
+      return size;
+    };
+    const s1 = tryFit(false);
+    if (pre && s1 < max * 0.999) {
+      const s2 = tryFit(true);
+      if (s2 <= s1) tryFit(false);
     }
   }
 
@@ -836,7 +850,7 @@
     const pos = info.deskPos || '左';    $('deskTop').querySelector('.tdesk').className = 'tdesk ' + side[pos];
     $('deskBottom').querySelector('.tdesk').className = 'tdesk ' + side[flip[pos]];
     placeDesk();
-    if (mode === 'wish') drawChips();
+    if (mode === 'wish') { drawChips(); grid.querySelectorAll('.seat').forEach(fit); }   // 説明の行が出入りして机の高さが変わるので、もう一度合わせる
     if (typeof fxPanel === 'function') fxPanel();
   }
 
@@ -871,6 +885,27 @@
   }
   window.addEventListener('resize', () => setTimeout(placeDesk, 50));
 
+  // しるしが名前カードの枠から左にはみ出るときだけ、「しるし＋名前」をまとめて中央にそろえる
+  function fitChips() {
+    document.querySelectorAll('#chips .chip').forEach(c => {
+      const pre = c.querySelector('.cpre'), cw = c.querySelector('.cw');
+      c.classList.remove('tight');
+      c.style.fontSize = '';
+      const cs = getComputedStyle(c);
+      const padL = parseFloat(cs.paddingLeft) || 0, padR = parseFloat(cs.paddingRight) || 0;
+      const room = c.clientWidth - padL - padR;
+      // しるしが枠（ふち）から外にはみ出るときだけ
+      if (pre && pre.getBoundingClientRect().left < c.getBoundingClientRect().left + c.clientLeft) c.classList.add('tight');
+      // 名前が枠に入りきらないときは、「…」で切らずに文字を少し小さくする（7割まで）
+      const base = parseFloat(cs.fontSize);
+      let f = base;
+      while (cw.querySelector('.cnm').scrollWidth > cw.querySelector('.cnm').clientWidth + 0.5 && f > base * 0.7) {
+        f *= 0.93; c.style.fontSize = f + 'px';
+      }
+    });
+  }
+  window.addEventListener('resize', () => { if (mode === 'wish') fitChips(); });
+
   function drawChips() {
     const chips = $('chips');
     chips.innerHTML = '';
@@ -886,6 +921,7 @@
       b.onpointerdown = e => dragStart(e, s, b);
       chips.appendChild(b);
     });
+    fitChips();
 
     // 人数と席の数
     const pin = pins();
