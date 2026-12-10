@@ -182,6 +182,8 @@
   .small { font-size: 1.9vh; padding: 0.6vh 1.2vw; background: #e3e8f0; color: #333; }
 
   #msg { font-size: 2.6vh; min-height: 3.4vh; text-align: center; font-weight: bold; color: #444; }
+  #msgHome { display: none; }
+  .legend #msg { flex: 1; min-width: 0; min-height: 0; font-size: 2.3vh; }
   #shuffleBar { display: flex; justify-content: center; align-items: center; gap: 1.5vw; padding: 0.5vh 1vw 2vh; flex-wrap: nowrap; }
   #shuffleBar button { white-space: nowrap; }
   #printBtns { display: flex; flex-direction: column; gap: 0.6vh; }
@@ -532,6 +534,7 @@
     <div id="chips"></div>
   </section>
 
+  <div id="msgHome"></div>
   <div id="msg">読み込み中…</div>
   <div id="shuffleBar"><span id="orderBtns" class="orderBox">出席番号順<br><button class="orderBtn" id="ordOpen">📋 座席を表示</button></span><span class="orderBox">発表のしかた<br><button class="modeBtn" data-m="1">① パッと</button> <button class="modeBtn" data-m="2">② テンポよく</button> <button class="modeBtn" data-m="3">③ 一人ずつ</button></span><span class="orderBox">演出<br><button class="modeBtn" id="fxBtn">🎬 設定</button></span><span class="orderBox">発表スピード<br><button class="stepIco" data-step="speed" data-d="-1" title="ゆっくりにする">🐢</button> <input type="range" id="speed" min="0.5" max="2" step="0.25" value="1"> <button class="stepIco" data-step="speed" data-d="1" title="はやくする">🐇</button> <b id="speedVal">1倍</b></span><button id="start">席替えスタート！</button><button id="skipBtn" style="display:none">⏩ 残りをぜんぶ出す</button><span id="printBtns" style="display:none"><button class="printBtn" data-flip="1">🖨 印刷（教卓から見た図）</button> <button class="printBtn" data-flip="0">🖨 印刷（生徒から見た図）</button></span><button id="ordBack" style="display:none">↩ もどる</button></div>
   <style id="pageStyle"></style>
@@ -753,6 +756,10 @@
     document.body.classList.toggle('isFlip', !!flipped);
     document.body.classList.toggle('wishMode', mode === 'wish');
     if (mode !== 'wish') lightZone(null);
+    // 希望を聞く画面では、案内の文を名前カードのすぐ上（「席を指定」の行）に置いて、机を広くする
+    const msgEl = $('msg');
+    if (mode === 'wish') { if (msgEl.parentNode !== document.querySelector('#wishPanel .legend')) $('clearAll').before(msgEl); }
+    else if (msgEl.previousElementSibling !== $('msgHome')) $('msgHome').after(msgEl);
     // 希望ボタンを、そのエリアのそばに置く（教卓から見た向きでは、上下・左右が入れかわる）
     const slot = flipped ? { '前': 'zBottom', '後ろ': 'zTop', '左': 'zRight', '右': 'zLeft' }
                          : { '前': 'zTop', '後ろ': 'zBottom', '左': 'zLeft', '右': 'zRight' };
