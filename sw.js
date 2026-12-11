@@ -1,5 +1,5 @@
 /* オフラインでも開けるように、アプリのファイルをこの機械にとっておく */
-const CACHE = 'live-sekigae-v1.34';
+const CACHE = 'live-sekigae-v1.35';
 const FILES = ["./", "index.html", "teacher.html", "board.html", "shim.js", "core.js", "data.js", "license.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/favicon.png", "icons/icon-maskable-512.png", "bg/top.jpg", "bg/board.jpg", "bg/teacher.jpg"];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
@@ -12,7 +12,8 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   e.respondWith(
-    fetch(e.request).then(r => {
+    // cache: 'no-cache' … ブラウザが10分ほどとっておいた古いファイルを使わず、毎回サーバーに「新しくなった？」と聞く（変わっていなければ小さな返事だけ）
+    fetch(e.request, { cache: 'no-cache' }).then(r => {
       if (r && r.ok && new URL(e.request.url).origin === location.origin) {
         const copy = r.clone();
         caches.open(CACHE).then(c => c.put(e.request, copy));
