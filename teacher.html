@@ -1298,6 +1298,9 @@
         <div class="fr"><span class="fl">席替え完了後に<br>発動する確率</span><span class="fc">
           <input type="range" id="bigEndRate" min="0" max="100" step="10" value="${st.bigEndRate ?? 50}" style="accent-color:#ffb300"><b id="bigEndRateVal"></b></span></div>
         <div class="fxs-d sub">大どんでん返しが発動するときのうち、「席替え完了！」と表示して「終わった！」と思わせてから発動する確率（テンポよく・一人ずつ どちらも）</div>
+        <div class="fr"><span class="fl">ニセ大どんでん返し<br>が出る確率</span><span class="fc">
+          <input type="range" id="bigFakeRate" min="0" max="100" step="10" value="${st.bigFakeRate ?? 30}" style="accent-color:#ffb300"><b id="bigFakeRateVal"></b></span></div>
+        <div class="fxs-d sub">画面が止まって真っ暗に……と思ったら、何も起きずにそのまま再開するフェイント。本物の大どんでん返しが出ない席替えのときだけ出ます（テンポよく・一人ずつ どちらも）</div>
         <div class="fr"><span class="fl"></span><span class="fc"><button class="primary" id="demoBig">🎬 今すぐ試す</button> <span class="fxs-d sub" style="margin:0">本番が新しいタブで開き、必ず出ます（結果は保存されません）</span></span></div>
       </div>
 
@@ -1369,6 +1372,11 @@
     endLabel();
     $('bigEndRate').oninput = endLabel;
     $('bigEndRate').onchange = e => { st.bigEndRate = Number(e.target.value); saveClass(); };
+    const bfLabel = () => { const v = Number($('bigFakeRate').value);
+      $('bigFakeRateVal').textContent = v === 0 ? '0%（出ない）' : v === 100 ? '100%（本物が出ない日は必ず）' : v + '%'; };
+    bfLabel();
+    $('bigFakeRate').oninput = bfLabel;
+    $('bigFakeRate').onchange = e => { st.bigFakeRate = Number(e.target.value); saveClass(); };
     document.querySelectorAll('button.nm').forEach(b => {
       b.onclick = () => { st.nameMode = b.dataset.m; saveClass(); drawSettings(); };
     });

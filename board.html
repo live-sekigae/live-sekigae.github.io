@@ -322,6 +322,11 @@
   #boSkip { position: absolute; right: 2vw; bottom: 2vh; pointer-events: auto; background: rgba(255,255,255,.12);
     color: rgba(255,255,255,.55); font-size: 2vh; padding: 0.8vh 1.2vw; }
   #blackout.burst #boSkip { display: none; }
+  /* ニセ大どんでん返し：テレビの電源が入るように、白い横線が広がって元の画面にもどる */
+  #blackout.on { animation: boout .5s ease-out both; }
+  #blackout.on .crt { animation: crton .5s ease-out both; }
+  @keyframes crton { 0% { opacity: .9; transform: scale(.03,.006); } 35% { opacity: .9; transform: scale(1,.006); } 100% { opacity: 0; transform: scale(1,1); } }
+  #blackout.on #boSkip { display: none; }
   #ddBig.premium { font-size: 13vh; color: #fff; z-index: 79;
     background: linear-gradient(90deg, #ff5252, #ffd740, #69f0ae, #40c4ff, #b388ff, #ff5252); background-size: 200% 100%;
     -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
@@ -1711,6 +1716,10 @@
     // 大どんでん返しのくじは、席替え1回につき1回だけ引く
     const wantBig = Math.random() < Math.min(100, Number(info.bigRate ?? 50)) / 100 && bigStart < usable;
     if (wantBig && count <= 0 && slots > 0) count = 1;   // 当たった日は、入れかえチャンスが0回でも1回にする
+    // ニセの大どんでん返し（フリーズ→真っ暗→何も起きずに再開）：本物が出ない日だけ、先生が決めた確率で。席は何も変えない
+    if (!wantBig && !demoEnd && usable >= 4 && bigStart < usable && Math.random() < Math.min(100, Number(info.bigFakeRate ?? 30)) / 100) {
+      events.push({ at: bigStart + Math.floor(Math.random() * (usable - bigStart)), fakeBig: true });
+    }
     if (usable < 4 || count <= 0) return { shown: shown, events: events };
     const used = new Set();
     // 「本当に入れかわる」と「見せかけ」を半分ずつ（奇数のときの1回だけ、どちらかランダム）
@@ -1983,6 +1992,46 @@
     await wait(900);
   }
 
+  // ニセの大どんでん返し：いつもどおり次の人の発表が始まる → フリーズ → ビリビリ → ブツン！真っ暗 → ドクン…
+  //   ……と思ったら、パッと元の画面にもどって、何もなかったように再開する（席は何も変えない）
+  function powerOn() {
+    sfx('sine', 40, 320, 0, 0.3, 0.4);
+    sfxNoise(0, 0.06, 0.2, 'highpass', 2000);
+  }
+  async function bigFake(prelude) {
+    const bo = $('blackout');
+    const end = () => {
+      document.body.classList.remove('freeze');
+      bo.hidden = true; bo.className = '';
+      $('fly').hidden = true;
+    };
+    if (prelude) await prelude();
+    if (skip) return end();
+    cutAll();
+    document.body.classList.add('freeze');
+    await wait(1400);
+    if (skip) return end();
+    await glitch(1700);
+    if (skip) return end();
+    powerOff();
+    $('fly').hidden = true;
+    document.body.classList.remove('freeze');
+    bo.hidden = false;
+    bo.className = 'off';
+    await wait(1300);
+    if (skip) return end();
+    heartbeat(1.6);
+    await wait(1900);
+    if (skip) return end();
+    // パッ！と元にもどる
+    bo.className = 'on';
+    powerOn();
+    await wait(550);
+    bo.hidden = true; bo.className = '';
+    say('……あれ？　気のせい……？');
+    await wait(1500);
+  }
+
   async function bigDonden(ev, shown, map, prelude) {
     const els = ev.list, n = els.length, keys = els.map(e => e.dataset.key);
     const bo = $('blackout');
@@ -2195,7 +2244,7 @@
   async function donden(ev, shown, map, prelude) {
     inEvent = true;
     try {
-      return await (ev.big ? bigDonden(ev, shown, map, prelude) : dondenOne(ev, shown, map));
+      return await (ev.big ? bigDonden(ev, shown, map, prelude) : ev.fakeBig ? bigFake(prelude) : dondenOne(ev, shown, map));
     } finally {
       inEvent = false;
     }
@@ -2490,8 +2539,15 @@
             else big2 = { at: at, ev: ev2 };
           }
         }
+        // ニセの大どんでん返し（②）：本物が出ない日だけ、最後の5人前・4人前・3人前のどこかで
+        let fake2At = -1;
+        if (!big2 && !endBig && !demoEnd && n >= 9 && Math.random() < Math.min(100, Number(info.bigFakeRate ?? 30)) / 100) {
+          const fs = [n - 5, n - 4, n - 3].filter(i => i >= 6);
+          if (fs.length) fake2At = fs[Math.floor(Math.random() * fs.length)];
+        }
         const runBig2 = async i => {
-          if (!big2 || big2.at !== i || skip) return;
+          const bev = big2 && big2.at === i ? big2.ev : fake2At === i ? { fakeBig: true } : null;
+          if (!bev || skip) return;
           const left = n - i;
           const pre = left >= 3
             ? async () => {
@@ -2502,7 +2558,7 @@
             }
             : async () => { drumroll(true, 0.1); await wait(900); };
           drumroll(false);
-          await donden(big2.ev, shown2, map, pre);
+          await donden(bev, shown2, map, pre);
           $('fly').hidden = true;
           $('msg').classList.add('big');
         };

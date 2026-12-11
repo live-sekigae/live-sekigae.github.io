@@ -529,6 +529,7 @@ function cleanClass_(c, stored) {
     bigFrom: clampInt_(st.bigFrom, 10, 90, 67),         // 大どんでん返しが始まるタイミング（同じく％）
     bigLate: st.bigLate !== false,                      // 大どんでん返しを、後ろになるほど出やすくする（最初はオン）
     bigEndRate: clampInt_(st.bigEndRate, 0, 100, 50),   // 大どんでん返しのうち「席替え完了！」のあとに出る割合（％）
+    bigFakeRate: clampInt_(st.bigFakeRate, 0, 100, 30), // ニセの大どんでん返し（フリーズ→真っ暗→何も起きずに再開）が出る確率（％）。本物が出ない日だけ
   };
   // みんなの希望・前回の席・結果は、先生用画面からは書きかえない（保存されているものを使う）
   const base = stored || c;
@@ -863,6 +864,7 @@ function boardInfo_(st, classId) {
     bigFrom: clampInt_((ctx.cls.settings || {}).bigFrom, 10, 90, 67),
     bigLate: (ctx.cls.settings || {}).bigLate !== false,
     bigEndRate: clampInt_((ctx.cls.settings || {}).bigEndRate, 0, 100, 50),
+    bigFakeRate: clampInt_((ctx.cls.settings || {}).bigFakeRate, 0, 100, 30),
     desks: cfg.desks.map(d => key_(d.r, d.c)),
     active: ctx.seats.map(s => key_(s.r, s.c)),
     students: ctx.students.map(s => ({ id: s.id, no: s.no, name: s.name })),
