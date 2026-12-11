@@ -1701,11 +1701,11 @@
     const lo = Math.max(0, Number(info.dondenMin) || 0);
     const hi = Math.max(lo, Number(info.dondenMax) || 0);
     let count = lo + Math.floor(Math.random() * (hi - lo + 1));
-    // イベントは、全体の半分以上の席が埋まってから。大どんでん返しは、3分の2以上が埋まってから
+    // イベントは、全体の chanceFrom％（はじめは3分の1）の席が埋まってから。大どんでん返しは bigFrom％（はじめは3分の2）から
     //   （at = その番号の席まで発表した直後。at+1 席が埋まっている）
     const N = order.length;
-    const startAt = Math.max(2, Math.ceil(N / 2) - 1);
-    const bigStart = Math.max(startAt, Math.ceil(N * 2 / 3) - 1);
+    const startAt = Math.max(2, Math.ceil(N * Number(info.chanceFrom ?? 33) / 100) - 1);
+    const bigStart = Math.max(startAt, Math.ceil(N * Number(info.bigFrom ?? 67) / 100) - 1);
     const slots = Math.max(0, usable - startAt);
     count = Math.min(count, Math.floor(usable / 2), slots);
     // 大どんでん返しのくじは、席替え1回につき1回だけ引く
@@ -1720,18 +1720,21 @@
     let times = shuffle(Array.from({ length: slots }, (_, k) => k + startAt)).slice(0, count).sort((a, b) => a - b);
     // 特別な「大どんでん返し」（フリーズ→ブラックアウト→たくさんの人が入れかわる）
     //   先生が決めた確率（0〜100%）で、入れかえチャンスの1つがこれになる（当たった日は、入れかえチャンスが0回でも1回にする）
-    //   （発表ずみの人が多いほうが盛り上がるので、本当に入れかわるイベントのうち最後のもの。なければ最後のイベント）
+    //   （発表ずみの人が多いほうが盛り上がるので、bigLate のときは後ろになるほど出やすくする：重みは 1, 4, 9, 16 …。オフなら同じ重み）
     let bigAt = -1;
     if (wantBig) {
-      // 3分の2より後にイベントがなければ、最後のイベントをその範囲のどこかへ動かす
-      if (times[times.length - 1] < bigStart) {
-        const free = [];
-        for (let t = bigStart; t < usable; t++) if (!times.includes(t)) free.push(t);
-        if (free.length) { times[times.length - 1] = free[Math.floor(Math.random() * free.length)]; times.sort((a, b) => a - b); }
+      const cands = [], wts = [];
+      for (let t = bigStart; t < usable; t++) { cands.push(t); wts.push(info.bigLate === false ? 1 : (t - bigStart + 1) * (t - bigStart + 1)); }
+      let rr = Math.random() * wts.reduce((a, b) => a + b, 0), bt = cands[cands.length - 1];
+      for (let k = 0; k < cands.length; k++) { rr -= wts[k]; if (rr < 0) { bt = cands[k]; break; } }
+      if (!times.includes(bt)) {
+        // いちばん近いタイミングのイベントを、大どんでん返しのタイミングへ動かす
+        let near = 0;
+        times.forEach((t, k) => { if (Math.abs(t - bt) < Math.abs(times[near] - bt)) near = k; });
+        times[near] = bt;
+        times.sort((a, b) => a - b);
       }
-      bigAt = times.length - 1;
-      kinds.forEach((real, k) => { if (real && k < times.length && times[k] >= bigStart) bigAt = k; });
-      if (times[bigAt] < bigStart) bigAt = -1;
+      bigAt = times.indexOf(bt);
     }
     times.forEach((at, k) => {
       const cand = order.slice(0, at + 1).filter(e => !used.has(e));   // その時点で発表ずみの席から2つ
@@ -2465,12 +2468,17 @@
           const slots = [n - 5, n - 4, n - 3].filter(i => i >= 6);
           if (arr.special) slots.push(n - 2);
           slots.push(n);
-          // 出るタイミングの割合：5人前 10%・4人前 15%・3人前 18%・最後の2人 22%・完了のあと 35%
-          //（使えないタイミングがあるときは、残りの中で同じ比率になる）
-          const W = { 5: 10, 4: 15, 3: 18, 2: 22, 0: 35 };
-          const wts = slots.map(s => W[n - s] || 0);
-          let rr = Math.random() * wts.reduce((p, q) => p + q, 0), at = slots[slots.length - 1];
-          for (let k = 0; k < slots.length; k++) { rr -= wts[k]; if (rr < 0) { at = slots[k]; break; } }
+          // 出るタイミング：bigEndRate％（はじめは50%）で「完了のあと」。残りは 5人前 10：4人前 15：3人前 18：最後の2人 22 で分ける
+          //   （bigLate がオフなら、残りは同じ割合）
+          const W = info.bigLate === false ? { 5: 1, 4: 1, 3: 1, 2: 1 } : { 5: 10, 4: 15, 3: 18, 2: 22 };
+          const mids = slots.filter(s => s !== n);
+          let at = n;
+          if (mids.length && Math.random() >= Number(info.bigEndRate ?? 50) / 100) {
+            const wts = mids.map(s => W[n - s] || 0);
+            let rr = Math.random() * wts.reduce((p, q) => p + q, 0);
+            at = mids[mids.length - 1];
+            for (let k = 0; k < mids.length; k++) { rr -= wts[k]; if (rr < 0) { at = mids[k]; break; } }
+          }
           if (demoEnd) at = n;
           // 完了のあとのときは、最後の2席（ちがう演出で出る席）以外の全員から選ぶ
           const pick = bigPick(order.slice(0, at === n ? n - (arr.special ? 2 : 0) : at), n);
@@ -2549,7 +2557,7 @@
         const plan = planDonden(arr.order, arr.order.length - (arr.special ? 2 : 0), map);
         {
           const bi = plan.events.findIndex(v => v.big);
-          if (bi >= 0 && (demoEnd || Math.random() < 0.35)) {   // ③では、大どんでん返しの35%が「完了のあと」
+          if (bi >= 0 && (demoEnd || Math.random() < Number(info.bigEndRate ?? 50) / 100)) {   // ③では、大どんでん返しの bigEndRate％（はじめは50%）が「完了のあと」
             const ev = plan.events.splice(bi, 1)[0];
             ev.pool = arr.order.slice();
             endBig = { ev: ev, shown: plan.shown };

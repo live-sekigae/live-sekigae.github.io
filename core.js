@@ -525,6 +525,10 @@ function cleanClass_(c, stored) {
     fakeRate: clampInt_(st.fakeRate, 0, 100, 25),              // ③のフェイントが出る確率（％）
     fakeFarRate: clampInt_(st.fakeFarRate, 0, 100, 50),        // そのうち「ちがう席まで行く」の割合（％）。残りは「途中で引き返す」
     dondenMax: Math.max(clampInt_(st.dondenMin, 0, 5, 0), clampInt_(st.dondenMax, 0, 5, 5)),   // （最多）
+    chanceFrom: clampInt_(st.chanceFrom, 10, 90, 33),   // 入れかえチャンスが始まるタイミング（全体の何％が発表されてから）
+    bigFrom: clampInt_(st.bigFrom, 10, 90, 67),         // 大どんでん返しが始まるタイミング（同じく％）
+    bigLate: st.bigLate !== false,                      // 大どんでん返しを、後ろになるほど出やすくする（最初はオン）
+    bigEndRate: clampInt_(st.bigEndRate, 0, 100, 50),   // 大どんでん返しのうち「席替え完了！」のあとに出る割合（％）
   };
   // みんなの希望・前回の席・結果は、先生用画面からは書きかえない（保存されているものを使う）
   const base = stored || c;
@@ -855,6 +859,10 @@ function boardInfo_(st, classId) {
     fakeRate: clampInt_((ctx.cls.settings || {}).fakeRate, 0, 100, 25),
     fakeFarRate: clampInt_((ctx.cls.settings || {}).fakeFarRate, 0, 100, 50),
     dondenMax: clampInt_((ctx.cls.settings || {}).dondenMax, 0, 5, 5),
+    chanceFrom: clampInt_((ctx.cls.settings || {}).chanceFrom, 10, 90, 33),
+    bigFrom: clampInt_((ctx.cls.settings || {}).bigFrom, 10, 90, 67),
+    bigLate: (ctx.cls.settings || {}).bigLate !== false,
+    bigEndRate: clampInt_((ctx.cls.settings || {}).bigEndRate, 0, 100, 50),
     desks: cfg.desks.map(d => key_(d.r, d.c)),
     active: ctx.seats.map(s => key_(s.r, s.c)),
     students: ctx.students.map(s => ({ id: s.id, no: s.no, name: s.name })),

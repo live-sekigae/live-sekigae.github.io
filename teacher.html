@@ -1264,6 +1264,8 @@
         <select id="dMin">${[0,1,2,3,4,5].map(v => '<option' + ((st.dondenMin ?? 0) === v ? ' selected' : '') + '>' + v + '</option>').join('')}</select> 回 〜
         <select id="dMax">${[0,1,2,3,4,5].map(v => '<option' + ((st.dondenMax ?? 5) === v ? ' selected' : '') + '>' + v + '</option>').join('')}</select> 回（ランダム）</div>
       <div class="hint">一度決まった2人の名前が浮き上がり、入れかわる（または、入れかわると見せかけてそのまま）演出です。なるべく離れた席の2人が選ばれます。</div>
+      <div class="row">始まるタイミング
+        <select id="chanceFrom">${[[25, "4分の1の人が発表されてから"], [33, "3分の1の人が発表されてから（おすすめ）"], [50, "半分の人が発表されてから"], [67, "3分の2の人が発表されてから"]].map(o => '<option value="' + o[0] + '"' + ((st.chanceFrom ?? 33) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('')}</select></div>
 
       <h3>大どんでん返し</h3>
       <div class="row">③一人ずつでの確率
@@ -1274,6 +1276,13 @@
         <input type="range" id="bigRate2" min="0" max="100" step="10" value="${st.bigRate2 ?? (st.big2 ? (st.bigRate ?? 50) : 50)}" style="width:240px;accent-color:#ffb300">
         <b id="bigRate2Val"></b></div>
       <div class="hint">②では、最後の5人のどこか、または「席替え完了！」のあとで出ます。0%なら出ません。</div>
+      <div class="row">③で始まるタイミング
+        <select id="bigFrom">${[[50, "半分の人が発表されてから"], [67, "3分の2の人が発表されてから（おすすめ）"], [75, "4分の3の人が発表されてから"]].map(o => '<option value="' + o[0] + '"' + ((st.bigFrom ?? 67) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('')}</select></div>
+      <div class="row"><label><input type="checkbox" id="bigLate"${st.bigLate === false ? '' : ' checked'}> 後ろ（発表の終わり）に近いほど出やすくする（おすすめ）</label></div>
+      <div class="row">「席替え完了！」のあとに出る割合
+        <input type="range" id="bigEndRate" min="0" max="100" step="10" value="${st.bigEndRate ?? 50}" style="width:200px;accent-color:#ffb300">
+        <b id="bigEndRateVal"></b></div>
+      <div class="hint">「終わった！」と思ったところで画面が止まり、大どんでん返しが始まる割合です（②・③どちらも）。100%にすると、いつも完了のあとに出ます。</div>
       <div class="row"><button class="primary" id="demoBig">🎬 大どんでん返しを今すぐ試す</button></div>
       <div class="hint">「本番」が新しいタブで開きます。②テンポよく・③一人ずつで、「席替え完了！」のあとに必ず大どんでん返しが出ます。お試しの結果は保存されません（今の座席表・希望・席替えの記録は変わりません）。</div>
 
@@ -1336,6 +1345,14 @@
     bigLabel();
     $('bigRate').oninput = bigLabel;
     $('bigRate').onchange = e => { st.bigRate = Number(e.target.value); saveClass(); fxNow(); };
+    $('chanceFrom').onchange = e => { st.chanceFrom = Number(e.target.value); saveClass(); };
+    $('bigFrom').onchange = e => { st.bigFrom = Number(e.target.value); saveClass(); };
+    $('bigLate').onchange = e => { st.bigLate = e.target.checked; saveClass(); };
+    const endLabel = () => { const v = Number($('bigEndRate').value);
+      $('bigEndRateVal').textContent = v === 0 ? '0%（完了のあとには出ない）' : v === 100 ? '100%（いつも完了のあと）' : v + '%'; };
+    endLabel();
+    $('bigEndRate').oninput = endLabel;
+    $('bigEndRate').onchange = e => { st.bigEndRate = Number(e.target.value); saveClass(); };
     document.querySelectorAll('button.nm').forEach(b => {
       b.onclick = () => { st.nameMode = b.dataset.m; saveClass(); drawSettings(); };
     });
