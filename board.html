@@ -606,9 +606,9 @@
       </div>
       </div>
 
-      <div class="dd-sec">大どんでん返しが出る確率<br><span class="dd-note">（めったに出ない、特別な演出！？）</span></div>
+      <div class="dd-sec">大どんでん返しが出る確率<br><span class="dd-note">（教室が大さわぎ！？　いちばん盛り上がる演出）</span></div>
       <div class="fk-row">
-        <input type="range" class="bigrange gold" id="bigRate" min="0" max="50" step="5">
+        <input type="range" class="bigrange gold" id="bigRate" min="0" max="100" step="10">
         <b id="bigRateVal"></b></div>
       <label class="big2Row"><input type="checkbox" id="bigOff"> 大どんでん返しは出さない</label>
       <div class="dd-note only2">（②では、最後の5人のどこか、または完了のあとで出ます）</div>
@@ -1708,6 +1708,9 @@
     const bigStart = Math.max(startAt, Math.ceil(N * 2 / 3) - 1);
     const slots = Math.max(0, usable - startAt);
     count = Math.min(count, Math.floor(usable / 2), slots);
+    // 大どんでん返しのくじは、席替え1回につき1回だけ引く
+    const wantBig = Math.random() < Math.min(100, Number(info.bigRate ?? 50)) / 100 && bigStart < usable;
+    if (wantBig && count <= 0 && slots > 0) count = 1;   // 当たった日は、入れかえチャンスが0回でも1回にする
     if (usable < 4 || count <= 0) return { shown: shown, events: events };
     const used = new Set();
     // 「本当に入れかわる」と「見せかけ」を半分ずつ（奇数のときの1回だけ、どちらかランダム）
@@ -1716,10 +1719,10 @@
     // イベントが起きるタイミング（i番目の席を発表した直後）を、ばらばらに選ぶ
     let times = shuffle(Array.from({ length: slots }, (_, k) => k + startAt)).slice(0, count).sort((a, b) => a - b);
     // 特別な「大どんでん返し」（フリーズ→ブラックアウト→たくさんの人が入れかわる）
-    //   先生が決めた確率（最大50%）で、入れかえチャンスの1つがこれになる
+    //   先生が決めた確率（0〜100%）で、入れかえチャンスの1つがこれになる（当たった日は、入れかえチャンスが0回でも1回にする）
     //   （発表ずみの人が多いほうが盛り上がるので、本当に入れかわるイベントのうち最後のもの。なければ最後のイベント）
     let bigAt = -1;
-    if (Math.random() < Math.min(50, Number(info.bigRate ?? 30)) / 100 && bigStart < usable) {
+    if (wantBig) {
       // 3分の2より後にイベントがなければ、最後のイベントをその範囲のどこかへ動かす
       if (times[times.length - 1] < bigStart) {
         const free = [];
@@ -2457,7 +2460,7 @@
         // 大どんでん返し（②でも出す設定のとき）：最後の5人前・4人前・3人前・最後の2人のどこかで、画面がフリーズして始まる
         //   それより前に発表した席から5〜10人をなるべく離れた席から選び、1つずつずらした名前を見せておく（イベントで、全員が正しい席にもどる）
         let shown2 = map, big2 = null;
-        if (demoEnd ? n >= 9 : n >= 9 && Math.random() < Math.min(50, Number(info.bigRate2) || 0) / 100) {
+        if (demoEnd ? n >= 9 : n >= 9 && Math.random() < Math.min(100, Number(info.bigRate2 ?? 50)) / 100) {
           // n は「席替え完了！」のあと（いったん終わったと見せて、フリーズ）
           const slots = [n - 5, n - 4, n - 3].filter(i => i >= 6);
           if (arr.special) slots.push(n - 2);
@@ -2702,7 +2705,7 @@
     const bv = Number(pend[bk]) || 0;
     $('bigRate').value = bv;
     $('bigOff').checked = bv === 0;
-    $('bigRateVal').textContent = bv === 0 ? '0%（出ない）' : bv + '%（約' + Math.round(100 / bv * 10) / 10 + '回に1回）';
+    $('bigRateVal').textContent = bv === 0 ? '0%（出ない）' : bv === 100 ? '100%（大どんでん返し確定！）' : bv + '%（約' + Math.round(100 / bv * 10) / 10 + '回に1回）';
     $('fkBody').classList.toggle('auto', !!pend.fakeAuto);
     Object.assign(info, pend);   // 横の設定欄で変えたら、すぐに反映（「決定」ボタンはない）
   }
@@ -2726,8 +2729,8 @@
       dondenMin: Number(info.dondenMin) || 0, dondenMax: Number(info.dondenMax) || 0,
       fakeRate: info.fakeRate ?? 25, fakeFarRate: info.fakeFarRate ?? 50,
       fakeAuto: !!info.fakeAuto,
-      bigRate: info.bigRate ?? 30,
-      bigRate2: Number(info.bigRate2) || 0,
+      bigRate: info.bigRate ?? 50,
+      bigRate2: Number(info.bigRate2 ?? 50),
     };
     drawDdPop();
     fxPanel();
@@ -2740,7 +2743,7 @@
       drawDdPop();
     };
   });
-  let bigBack = { bigRate: 30, bigRate2: 30 };   // 「出さない」を外したときにもどす確率
+  let bigBack = { bigRate: 50, bigRate2: 50 };   // 「出さない」を外したときにもどす確率
   const bigKey = () => (revealMode === '2' ? 'bigRate2' : 'bigRate');
   $('bigRate').oninput = () => { pend[bigKey()] = Number($('bigRate').value); drawDdPop(); };
   // 「大どんでん返しは出さない」：チェックで0%に。外したら、前の確率（なければ30%）にもどす

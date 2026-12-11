@@ -518,10 +518,10 @@ function cleanClass_(c, stored) {
     printHead: typeof st.printHead === 'string' ? st.printHead.replace(/[^CDW]/g, '') : 'CDW',   // 印刷の見出しに入れるもの（C=クラス名、D=日付、W=「席替え」の文字）
     speed: Math.min(2, Math.max(0.5, Number(st.speed) || 1)),   // 発表スピード（0.5＝ゆっくり 〜 2＝はやい）
     dondenMin: clampInt_(st.dondenMin, 0, 5, 0),                // 入れかえチャンスの回数（最少）
-    bigRate: st.bigRate == null && st.bigOn === false ? 0 : clampInt_(st.bigRate, 0, 50, 30),   // 大どんでん返しが出る確率（％、最大50）
-    // ②テンポよくでの大どんでん返しの確率（％、最大50。0なら出ない）。前の「②でも出す」の設定は、③と同じ確率として引きつぐ
-    bigRate2: st.bigRate2 != null ? clampInt_(st.bigRate2, 0, 50, 0)
-      : st.big2 === true ? (st.bigRate == null && st.bigOn === false ? 0 : clampInt_(st.bigRate, 0, 50, 30)) : 0,
+    bigRate: st.bigRate == null && st.bigOn === false ? 0 : clampInt_(st.bigRate, 0, 100, 50),   // 大どんでん返しが出る確率（％、0〜100）
+    // ②テンポよくでの大どんでん返しの確率（％、0〜100。0なら出ない。はじめは50）。前の「②でも出す」の設定は、③と同じ確率として引きつぐ
+    bigRate2: st.bigRate2 != null ? clampInt_(st.bigRate2, 0, 100, 50)
+      : st.big2 === true ? (st.bigRate == null && st.bigOn === false ? 0 : clampInt_(st.bigRate, 0, 100, 50)) : 50,
     fakeRate: clampInt_(st.fakeRate, 0, 100, 25),              // ③のフェイントが出る確率（％）
     fakeFarRate: clampInt_(st.fakeFarRate, 0, 100, 50),        // そのうち「ちがう席まで行く」の割合（％）。残りは「途中で引き返す」
     dondenMax: Math.max(clampInt_(st.dondenMin, 0, 5, 0), clampInt_(st.dondenMax, 0, 5, 5)),   // （最多）
@@ -849,9 +849,9 @@ function boardInfo_(st, classId) {
     printHead: typeof (ctx.cls.settings || {}).printHead === 'string' ? ctx.cls.settings.printHead : 'CDW',
     speed: Math.min(2, Math.max(0.5, Number((ctx.cls.settings || {}).speed) || 1)),
     dondenMin: clampInt_((ctx.cls.settings || {}).dondenMin, 0, 5, 0),
-    bigRate: clampInt_((ctx.cls.settings || {}).bigRate, 0, 50, 30),
+    bigRate: (() => { const s = ctx.cls.settings || {}; return s.bigRate == null && s.bigOn === false ? 0 : clampInt_(s.bigRate, 0, 100, 50); })(),
     bigRate2: (() => { const s = ctx.cls.settings || {};
-      return s.bigRate2 != null ? clampInt_(s.bigRate2, 0, 50, 0) : s.big2 === true ? clampInt_(s.bigRate, 0, 50, 30) : 0; })(),
+      return s.bigRate2 != null ? clampInt_(s.bigRate2, 0, 100, 50) : s.big2 === true ? clampInt_(s.bigRate, 0, 100, 50) : 50; })(),
     fakeRate: clampInt_((ctx.cls.settings || {}).fakeRate, 0, 100, 25),
     fakeFarRate: clampInt_((ctx.cls.settings || {}).fakeFarRate, 0, 100, 50),
     dondenMax: clampInt_((ctx.cls.settings || {}).dondenMax, 0, 5, 5),
