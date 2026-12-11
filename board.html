@@ -1716,11 +1716,15 @@
     // 大どんでん返しのくじは、席替え1回につき1回だけ引く
     const wantBig = Math.random() < Math.min(100, Number(info.bigRate ?? 50)) / 100 && bigStart < usable;
     if (wantBig && count <= 0 && slots > 0) count = 1;   // 当たった日は、入れかえチャンスが0回でも1回にする
-    // ニセの大どんでん返し（フリーズ→真っ暗→何も起きずに再開）：本物が出ない日だけ、先生が決めた確率で。席は何も変えない
-    if (!wantBig && !demoEnd && usable >= 4 && bigStart < usable && Math.random() < Math.min(100, Number(info.bigFakeRate ?? 30)) / 100) {
-      events.push({ at: bigStart + Math.floor(Math.random() * (usable - bigStart)), fakeBig: true });
-    }
-    if (usable < 4 || count <= 0) return { shown: shown, events: events };
+    // ニセの大どんでん返し（フリーズ→真っ暗→何も起きずに再開）：本物とは別のくじ（先生が決めた確率）。席は何も変えない
+    //   ふだんは大どんでん返しと同じ時間帯のどこか。本物もあるときは、本物より2人以上前（入れかえチャンスの時間帯から）
+    const wantFake = !demoEnd && Math.random() < Math.min(100, Number(info.bigFakeRate ?? 10)) / 100;
+    const addFake = bt => {
+      if (!wantFake || usable < 4) return;
+      const lo = bt >= 0 ? startAt : bigStart, hi = bt >= 0 ? bt - 2 : usable - 1;
+      if (hi >= lo) events.push({ at: lo + Math.floor(Math.random() * (hi - lo + 1)), fakeBig: true });
+    };
+    if (usable < 4 || count <= 0) { addFake(-1); return { shown: shown, events: events }; }
     const used = new Set();
     // 「本当に入れかわる」と「見せかけ」を半分ずつ（奇数のときの1回だけ、どちらかランダム）
     const kinds = shuffle(Array.from({ length: count }, (_, k) =>
@@ -1767,6 +1771,8 @@
       }
       events.push({ at: at, a: pick[0], b: pick[1], real: real });
     });
+    const bigEv = events.find(v => v.big);
+    addFake(bigEv ? bigEv.at : -1);
     return { shown: shown, events: events };
   }
 
@@ -2011,7 +2017,12 @@
     document.body.classList.add('freeze');
     await wait(1400);
     if (skip) return end();
+    // ここから真っ暗が終わるまでは、本物の大どんでん返し（bigDonden）とまったく同じ長さ・同じ動き（見分けられないように）
     await glitch(1700);
+    if (skip) return end();
+    await wait(400);
+    if (skip) return end();
+    await glitch(1500);
     if (skip) return end();
     powerOff();
     $('fly').hidden = true;
@@ -2020,10 +2031,10 @@
     bo.className = 'off';
     await wait(1300);
     if (skip) return end();
-    heartbeat(1.6);
-    await wait(1900);
+    heartbeat(3.2);
+    await wait(3400);
     if (skip) return end();
-    // パッ！と元にもどる
+    // 本物ならここで光がたまる……が、パッ！と元にもどる
     bo.className = 'on';
     powerOn();
     await wait(550);
@@ -2539,10 +2550,13 @@
             else big2 = { at: at, ev: ev2 };
           }
         }
-        // ニセの大どんでん返し（②）：本物が出ない日だけ、最後の5人前・4人前・3人前のどこかで
+        // ニセの大どんでん返し（②）：本物とは別のくじ。ふだんは最後の5人前・4人前・3人前のどこか
+        //   本物も途中で出るときは、本物より2人以上前（テンポよく出ている途中も使う）
         let fake2At = -1;
-        if (!big2 && !endBig && !demoEnd && n >= 9 && Math.random() < Math.min(100, Number(info.bigFakeRate ?? 30)) / 100) {
-          const fs = [n - 5, n - 4, n - 3].filter(i => i >= 6);
+        if (!demoEnd && n >= 9 && Math.random() < Math.min(100, Number(info.bigFakeRate ?? 10)) / 100) {
+          const fs = [];
+          if (big2) { for (let i = Math.max(6, n - 8); i <= big2.at - 2; i++) fs.push(i); }
+          else [n - 5, n - 4, n - 3].forEach(i => { if (i >= 6) fs.push(i); });
           if (fs.length) fake2At = fs[Math.floor(Math.random() * fs.length)];
         }
         const runBig2 = async i => {
@@ -2563,6 +2577,7 @@
           $('msg').classList.add('big');
         };
         for (let i = 0; i < n - LAST && !skip; i++) {
+          if (fake2At === i) { drumroll(false); await runBig2(i); if (skip) break; drumroll(true, 0.05); }
           revealSeat(order[i], shown2); done.add(order[i]);
           popSound();
           await wait(300);   // 全部同じペースで、テンポよく
