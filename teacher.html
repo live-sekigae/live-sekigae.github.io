@@ -119,9 +119,9 @@
   .fxs-h span { font-size: 12.5px; font-weight: bold; color: #fff; background: #8a94a6; border-radius: 99px; padding: 2px 9px; margin-left: 6px; vertical-align: 2px; }
   .fxs.big .fxs-h span { background: #f08a24; }
   .fxs-d { font-size: 13px; color: #777; margin: 2px 0 6px; }
-  .fxs-d.sub { font-size: 12px; color: #888; margin: -2px 0 6px 9em; }
-  .fr { display: grid; grid-template-columns: 8.5em 1fr; align-items: center; gap: 10px; margin: 6px 0; }
-  .fl { font-weight: bold; color: #445; font-size: 14.5px; }
+  .fxs-d.sub { font-size: 12px; color: #888; margin: -2px 0 6px 10em; }
+  .fr { display: grid; grid-template-columns: 9.5em 1fr; align-items: center; gap: 10px; margin: 14px 0; }
+  .fl { font-weight: bold; color: #445; font-size: 14.5px; line-height: 1.35; }
   .fc { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .fc input[type=range] { width: 200px; }
   .fc b { font-size: 14.5px; white-space: nowrap; }
@@ -1276,10 +1276,10 @@
       <div class="st-col">
       <div class="fx" id="fxBox">
       <div class="fx-head"><div class="fx-title">🎬 演出設定</div>
-        <div class="fx-now" id="fxNow">今の設定：入れかえチャンス ${st.dondenMin ?? 0}〜${st.dondenMax ?? 5}回　／　大どんでん返し ③${st.bigRate ?? 50}%・②${st.bigRate2 ?? (st.big2 ? (st.bigRate ?? 50) : 50)}%　／　フェイント ${st.fakeRate ?? 25}%</div></div>
+        <div class="fx-now" id="fxNow">今の設定：入れかえチャンス ${st.dondenMin ?? 0}〜${st.dondenMax ?? 5}回　／　大どんでん返し 一人ずつ${st.bigRate ?? 50}%・テンポよく${st.bigRate2 ?? (st.big2 ? (st.bigRate ?? 50) : 50)}%　／　フェイント ${st.fakeRate ?? 25}%</div></div>
       <div class="fx-in">
       <div class="fxs chance">
-        <div class="fxs-h">🔄 入れかえチャンス <span>③一人ずつ</span></div>
+        <div class="fxs-h">🔄 入れかえチャンス <span>一人ずつのとき</span></div>
         <div class="fxs-d">2人の名前が浮き上がって入れかわる（入れかわるふりもある）</div>
         <div class="fr"><span class="fl">回数</span><span class="fc">
           <select id="dMin">${[0,1,2,3,4,5].map(v => '<option' + ((st.dondenMin ?? 0) === v ? ' selected' : '') + '>' + v + '</option>').join('')}</select> 〜
@@ -1289,21 +1289,21 @@
 
       <div class="fxs big">
         <div class="fxs-h">🌈 大どんでん返し <span>いちばん盛り上がる！</span></div>
-        <div class="fxs-d">画面が止まって真っ暗に → 5〜10人がいっせいに入れかわる（③＝一人ずつ、②＝テンポよく）</div>
-        <div class="fr"><span class="fl">確率（③）</span><span class="fc">
+        <div class="fxs-d">画面が止まって真っ暗に → 5〜10人がいっせいに入れかわる</div>
+        <div class="fr"><span class="fl">③一人ずつモード<br>での発動確率</span><span class="fc">
           <input type="range" id="bigRate" min="0" max="100" step="10" value="${st.bigRate ?? 50}" style="accent-color:#ffb300"><b id="bigRateVal"></b></span></div>
-        <div class="fr"><span class="fl">確率（②）</span><span class="fc">
+        <div class="fr"><span class="fl">②テンポよくモード<br>での発動確率</span><span class="fc">
           <input type="range" id="bigRate2" min="0" max="100" step="10" value="${st.bigRate2 ?? (st.big2 ? (st.bigRate ?? 50) : 50)}" style="accent-color:#ffb300"><b id="bigRate2Val"></b></span></div>
-        <div class="fr"><span class="fl">発動（③）</span><span class="fc"><select id="bigFrom">${[[50, "半分が発表されてから"], [67, "3分の2が発表されてから（おすすめ）"], [75, "4分の3が発表されてから"]].map(o => '<option value="' + o[0] + '"' + ((st.bigFrom ?? 67) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('')}</select></span></div>
+        <div class="fr"><span class="fl">③一人ずつモード<br>での発動タイミング</span><span class="fc"><select id="bigFrom">${[[50, "半分が発表されてから"], [67, "3分の2が発表されてから（おすすめ）"], [75, "4分の3が発表されてから"]].map(o => '<option value="' + o[0] + '"' + ((st.bigFrom ?? 67) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('')}</select></span></div>
         <div class="fr"><span class="fl"></span><span class="fc"><label><input type="checkbox" id="bigLate"${st.bigLate === false ? '' : ' checked'}> 終わりに近いほど出やすく（おすすめ）</label></span></div>
-        <div class="fr"><span class="fl">完了のあと</span><span class="fc">
+        <div class="fr"><span class="fl">席替え完了後に<br>発動する確率</span><span class="fc">
           <input type="range" id="bigEndRate" min="0" max="100" step="10" value="${st.bigEndRate ?? 50}" style="accent-color:#ffb300"><b id="bigEndRateVal"></b></span></div>
-        <div class="fxs-d sub">「完了のあと」＝「席替え完了！」と出たあと、画面が止まって大どんでん返しが発動する割合（②・③とも）</div>
+        <div class="fxs-d sub">大どんでん返しが発動するときのうち、「席替え完了！」と表示して「終わった！」と思わせてから発動する確率（テンポよく・一人ずつ どちらも）</div>
         <div class="fr"><span class="fl"></span><span class="fc"><button class="primary" id="demoBig">🎬 今すぐ試す</button> <span class="fxs-d sub" style="margin:0">本番が新しいタブで開き、必ず出ます（結果は保存されません）</span></span></div>
       </div>
 
       <div class="fxs fake">
-        <div class="fxs-h">🌀 フェイント <span>③一人ずつ</span></div>
+        <div class="fxs-h">🌀 フェイント <span>一人ずつのとき</span></div>
         <div class="fxs-d">名前のカードが、ちがう席へ行きそうになる</div>
         <div class="fr"><span class="fl">出る確率</span><span class="fc">
           <input type="range" id="fkAll" min="0" max="100" step="5" value="${st.fakeRate ?? 25}" style="accent-color:#ff6b3d"><b id="fkAllVal"></b></span></div>
@@ -1347,7 +1347,7 @@
     $('fkAll').oninput = fkShow;
     $('fkFar').oninput = fkShow;
     const fxNow = () => { $('fxNow').textContent = '今の設定：入れかえチャンス ' + (st.dondenMin ?? 0) + '〜' + (st.dondenMax ?? 5) +
-      '回　／　大どんでん返し ③' + (st.bigRate ?? 50) + '%・②' + Number($('bigRate2').value) + '%　／　フェイント ' + (st.fakeRate ?? 25) + '%'; };
+      '回　／　大どんでん返し 一人ずつ' + (st.bigRate ?? 50) + '%・テンポよく' + Number($('bigRate2').value) + '%　／　フェイント ' + (st.fakeRate ?? 25) + '%'; };
     const big2Label = () => { const v = Number($('bigRate2').value);
       $('bigRate2Val').textContent = v === 0 ? '0%（出ない）' : v === 100 ? '100%（毎回出る！）' : v + '%（約' + Math.round(100 / v * 10) / 10 + '回に1回）'; };
     big2Label();
@@ -1367,7 +1367,7 @@
     $('bigFrom').onchange = e => { st.bigFrom = Number(e.target.value); saveClass(); };
     $('bigLate').onchange = e => { st.bigLate = e.target.checked; saveClass(); };
     const endLabel = () => { const v = Number($('bigEndRate').value);
-      $('bigEndRateVal').textContent = v === 0 ? '0%（完了のあとには出ない）' : v === 100 ? '100%（いつも完了のあと）' : v + '%'; };
+      $('bigEndRateVal').textContent = v === 0 ? '0%（いつも途中で発動）' : v === 100 ? '100%（いつも完了後に発動）' : v + '%'; };
     endLabel();
     $('bigEndRate').oninput = endLabel;
     $('bigEndRate').onchange = e => { st.bigEndRate = Number(e.target.value); saveClass(); };
