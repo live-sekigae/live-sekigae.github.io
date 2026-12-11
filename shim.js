@@ -205,3 +205,56 @@
   }
   load();
 })();
+
+/* ============================================================
+ * ホーム画面に追加した「アプリ」として動いているときの手当て
+ *   ・iPad・iPhone のときだけ、「新しいタブで開く」ボタン（本番を開く・今すぐ試す）は、同じ画面のまま切りかえる
+ *     （iPad・iPhone では新しいタブが Safari で開き、覚えている中身が別になってしまうため。
+ *       Windows・Chromebook は中身が同じで、電子黒板を2つ目の画面にして準備・設定と本番を分けて映せるので、今までどおり）
+ *   ・アプリには「もどる」ボタンがないので、準備・設定と本番に 🏠（最初の画面へ）を出す
+ *   ・最初の画面の「ホーム画面に追加」の案内は、アプリのときは出さない
+ * ========================================================== */
+(function () {
+  var isApp = false;
+  try {
+    isApp = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true || localStorage.getItem('livesekigae:testApp') === '1';
+  } catch (e) {}
+  window.LS_IS_APP = isApp;
+  if (!isApp) return;
+  var isIOSApp = window.navigator.standalone === true || localStorage.getItem('livesekigae:testApp') === '1';
+  var same = function (u) { try { return new URL(u, location.href).origin === location.origin; } catch (e) { return false; } };
+  if (isIOSApp) {
+    var open0 = window.open;
+    window.open = function (u, n, f) {
+      if (u && same(u)) { location.href = u; return null; }
+      return open0.call(window, u, n, f);
+    };
+    document.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest && e.target.closest('a[target="_blank"]');
+      if (a && a.href && same(a.href)) a.removeAttribute('target');
+    }, true);
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.pwaHint').forEach(function (el) { el.style.display = 'none'; });
+    var page = location.pathname.split('/').pop();
+    if (page !== 'teacher.html' && page !== 'board.html') return;
+    var h = document.createElement('a');
+    h.href = './';
+    h.id = 'pwaHome';
+    h.title = '最初の画面へ';
+    h.textContent = '🏠';
+    var base = 'width:30px;height:30px;line-height:30px;text-align:center;flex:none;' +
+      'border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 1px 4px rgba(0,0,0,.25);font-size:17px;text-decoration:none';
+    var hd = document.querySelector('#topFix header');
+    if (page === 'teacher.html' && hd) {
+      // 準備・設定：見出しの左はしに置く（右上のボタンにかぶらないように）
+      h.style.cssText = base + ';display:inline-block;margin-right:10px';
+      hd.insertBefore(h, hd.firstChild);
+    } else {
+      // 本番：右上のすみ（「音あり」のボタンの上のすき間）
+      h.style.cssText = base + ';position:fixed;right:6px;top:4px;z-index:65';
+      document.body.appendChild(h);
+    }
+  });
+})();

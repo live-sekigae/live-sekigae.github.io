@@ -157,7 +157,7 @@ function homeHtml_() {
     card(u.teacher, '⚙️', '準備・設定', '名簿や教室の登録<br>座席表の印刷', '#2f6fd6', 'rgba(220,234,255,.92)') +
     card(u.board, boardIcon_('1.21em', '1em'), '本番', '電子黒板で、生徒と一緒に<br>希望を聞いて席替え', '#ff6b3d', 'rgba(255,232,218,.92)') +
     '</div>' +
-    '<div class="hint">🔖 それぞれの画面をブックマークしておくと、次からはこの画面をとばして開けます。</div>' +
+    '<div class="hint pwaHint">📲 この画面で「ホーム画面に追加」（パソコンのChrome・Edgeでは「アプリをインストール」）をすると、アプリとして使えます。</div>' +
     '</body></html>';
 }
 
