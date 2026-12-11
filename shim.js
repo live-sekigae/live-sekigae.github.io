@@ -227,12 +227,15 @@
       var ua = navigator.userAgent || '';
       var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
       var android = /Android/.test(ua);
+      // iPhone・iPad の共有ボタンの形（四角から上向きの矢印）を、そのまま絵で見せる
+      var share = '<svg viewBox="0 0 24 24" width="1.7em" height="1.7em" style="vertical-align:-.5em;margin:0 .2em" aria-label="共有ボタン">' +
+        '<path d="M8.5 9.5H6.5v11h11v-11h-2M12 15V3.5M8.3 7.2 12 3.5l3.7 3.7" fill="none" stroke="#007aff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
       var t = ios
-        ? '📲 下（または上）の共有ボタン（四角から上向きの矢印）→「ホーム画面に追加」で、アプリとして使えます。'
+        ? '📲 共有ボタン' + share + '→「ホーム画面に追加」で、アプリとして使えます。'
         : android
           ? '📲 右上の「︙」→「ホーム画面に追加」（または「アプリをインストール」）で、アプリとして使えます。'
           : '📲 アドレス欄の右はしの「インストール」のマークを押すと、アプリとして使えます。';
-      document.querySelectorAll('.pwaHint').forEach(function (el) { el.textContent = t; });
+      document.querySelectorAll('.pwaHint').forEach(function (el) { el.innerHTML = t; });
     });
   }
   if (!isApp) return;
