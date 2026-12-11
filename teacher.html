@@ -110,6 +110,18 @@
   .fx-title { font-size: 19px; font-weight: bold; color: #b8410f; }
   .fx-now { font-size: 13.5px; color: #6d4c41; margin-top: 4px; }
   .fx-in { padding: 0 18px 12px; }
+  .fxs { border: 1px solid #e3e8f1; border-radius: 12px; padding: 10px 14px 8px; margin-top: 12px; background: #fbfcfe; }
+  .fxs.big { border: 2px solid #ffc94a; background: #fffbef; }
+  .fxs-h { font-size: 17px; font-weight: bold; color: #223; }
+  .fxs-h span { font-size: 12.5px; font-weight: bold; color: #fff; background: #8a94a6; border-radius: 99px; padding: 2px 9px; margin-left: 6px; vertical-align: 2px; }
+  .fxs.big .fxs-h span { background: #f08a24; }
+  .fxs-d { font-size: 13px; color: #777; margin: 2px 0 6px; }
+  .fxs-d.sub { font-size: 12px; color: #888; margin: -2px 0 6px 8.5em; }
+  .fr { display: grid; grid-template-columns: 8em 1fr; align-items: center; gap: 10px; margin: 6px 0; }
+  .fl { font-weight: bold; color: #445; font-size: 14.5px; }
+  .fc { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .fc input[type=range] { width: 200px; }
+  .fc b { font-size: 14.5px; white-space: nowrap; }
   .fx-in h3 { font-size: 16px; margin: 14px 0 8px; border-left: 4px solid #2f6fd6; padding-left: 8px; }
   .sample-note { background: #fff6d6; border: 2px solid #f0b400; border-radius: 12px; padding: 14px 18px; margin: 0 0 18px;
     font-size: 15px; line-height: 1.8; color: #5a4300; }
@@ -1256,46 +1268,45 @@
 
       <div class="st-col">
       <div class="fx" id="fxBox">
-      <div class="fx-head"><div class="fx-title">🎬 演出設定（③一人ずつのとき）</div>
+      <div class="fx-head"><div class="fx-title">🎬 演出設定</div>
         <div class="fx-now" id="fxNow">今の設定：入れかえチャンス ${st.dondenMin ?? 0}〜${st.dondenMax ?? 5}回　／　大どんでん返し ③${st.bigRate ?? 50}%・②${st.bigRate2 ?? (st.big2 ? (st.bigRate ?? 50) : 50)}%　／　フェイント ${st.fakeRate ?? 25}%</div></div>
       <div class="fx-in">
-      <h3>入れかえチャンス</h3>
-      <div class="row">1回の席替えで
-        <select id="dMin">${[0,1,2,3,4,5].map(v => '<option' + ((st.dondenMin ?? 0) === v ? ' selected' : '') + '>' + v + '</option>').join('')}</select> 回 〜
-        <select id="dMax">${[0,1,2,3,4,5].map(v => '<option' + ((st.dondenMax ?? 5) === v ? ' selected' : '') + '>' + v + '</option>').join('')}</select> 回（ランダム）</div>
-      <div class="hint">一度決まった2人の名前が浮き上がり、入れかわる（または、入れかわると見せかけてそのまま）演出です。なるべく離れた席の2人が選ばれます。</div>
-      <div class="row">始まるタイミング
-        <select id="chanceFrom">${[[25, "4分の1の人が発表されてから"], [33, "3分の1の人が発表されてから（おすすめ）"], [50, "半分の人が発表されてから"], [67, "3分の2の人が発表されてから"]].map(o => '<option value="' + o[0] + '"' + ((st.chanceFrom ?? 33) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('')}</select></div>
+      <div class="fxs chance">
+        <div class="fxs-h">🔄 入れかえチャンス <span>③一人ずつ</span></div>
+        <div class="fxs-d">2人の名前が浮き上がって入れかわる（入れかわるふりもある）</div>
+        <div class="fr"><span class="fl">回数</span><span class="fc">
+          <select id="dMin">${[0,1,2,3,4,5].map(v => '<option' + ((st.dondenMin ?? 0) === v ? ' selected' : '') + '>' + v + '</option>').join('')}</select> 〜
+          <select id="dMax">${[0,1,2,3,4,5].map(v => '<option' + ((st.dondenMax ?? 5) === v ? ' selected' : '') + '>' + v + '</option>').join('')}</select> 回（ランダム）</span></div>
+        <div class="fr"><span class="fl">始まる</span><span class="fc"><select id="chanceFrom">${[[25, "4分の1が発表されてから"], [33, "3分の1が発表されてから（おすすめ）"], [50, "半分が発表されてから"], [67, "3分の2が発表されてから"]].map(o => '<option value="' + o[0] + '"' + ((st.chanceFrom ?? 33) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('')}</select></span></div>
+      </div>
 
-      <h3>大どんでん返し</h3>
-      <div class="row">③一人ずつでの確率
-        <input type="range" id="bigRate" min="0" max="100" step="10" value="${st.bigRate ?? 50}" style="width:240px;accent-color:#ffb300">
-        <b id="bigRateVal"></b></div>
-      <div class="hint">このアプリでいちばん盛り上がる演出です。画面が止まって真っ暗になり、5〜10人（なるべく離れた席の人どうし）がいっせいに入れかわります。100%にすると毎回出ます（③では、入れかえチャンスの1つが大どんでん返しになります。0回の日でも、当たれば出ます）。</div>
-      <div class="row">②テンポよくでの確率
-        <input type="range" id="bigRate2" min="0" max="100" step="10" value="${st.bigRate2 ?? (st.big2 ? (st.bigRate ?? 50) : 50)}" style="width:240px;accent-color:#ffb300">
-        <b id="bigRate2Val"></b></div>
-      <div class="hint">②では、最後の5人のどこか、または「席替え完了！」のあとで出ます。0%なら出ません。</div>
-      <div class="row">③で始まるタイミング
-        <select id="bigFrom">${[[50, "半分の人が発表されてから"], [67, "3分の2の人が発表されてから（おすすめ）"], [75, "4分の3の人が発表されてから"]].map(o => '<option value="' + o[0] + '"' + ((st.bigFrom ?? 67) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('')}</select></div>
-      <div class="row"><label><input type="checkbox" id="bigLate"${st.bigLate === false ? '' : ' checked'}> 後ろ（発表の終わり）に近いほど出やすくする（おすすめ）</label></div>
-      <div class="row">「席替え完了！」のあとに出る割合
-        <input type="range" id="bigEndRate" min="0" max="100" step="10" value="${st.bigEndRate ?? 50}" style="width:200px;accent-color:#ffb300">
-        <b id="bigEndRateVal"></b></div>
-      <div class="hint">「終わった！」と思ったところで画面が止まり、大どんでん返しが始まる割合です（②・③どちらも）。100%にすると、いつも完了のあとに出ます。</div>
-      <div class="row"><button class="primary" id="demoBig">🎬 大どんでん返しを今すぐ試す</button></div>
-      <div class="hint">「本番」が新しいタブで開きます。②テンポよく・③一人ずつで、「席替え完了！」のあとに必ず大どんでん返しが出ます。お試しの結果は保存されません（今の座席表・希望・席替えの記録は変わりません）。</div>
+      <div class="fxs big">
+        <div class="fxs-h">🌈 大どんでん返し <span>いちばん盛り上がる！</span></div>
+        <div class="fxs-d">画面が止まって真っ暗に → 5〜10人がいっせいに入れかわる（③＝一人ずつ、②＝テンポよく）</div>
+        <div class="fr"><span class="fl">確率（③）</span><span class="fc">
+          <input type="range" id="bigRate" min="0" max="100" step="10" value="${st.bigRate ?? 50}" style="accent-color:#ffb300"><b id="bigRateVal"></b></span></div>
+        <div class="fr"><span class="fl">確率（②）</span><span class="fc">
+          <input type="range" id="bigRate2" min="0" max="100" step="10" value="${st.bigRate2 ?? (st.big2 ? (st.bigRate ?? 50) : 50)}" style="accent-color:#ffb300"><b id="bigRate2Val"></b></span></div>
+        <div class="fr"><span class="fl">始まる（③）</span><span class="fc"><select id="bigFrom">${[[50, "半分が発表されてから"], [67, "3分の2が発表されてから（おすすめ）"], [75, "4分の3が発表されてから"]].map(o => '<option value="' + o[0] + '"' + ((st.bigFrom ?? 67) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('')}</select></span></div>
+        <div class="fr"><span class="fl"></span><span class="fc"><label><input type="checkbox" id="bigLate"${st.bigLate === false ? '' : ' checked'}> 終わりに近いほど出やすく（おすすめ）</label></span></div>
+        <div class="fr"><span class="fl">完了のあと</span><span class="fc">
+          <input type="range" id="bigEndRate" min="0" max="100" step="10" value="${st.bigEndRate ?? 50}" style="accent-color:#ffb300"><b id="bigEndRateVal"></b></span></div>
+        <div class="fxs-d sub">「完了のあと」＝「席替え完了！」と出たあとに画面が止まって始まる割合（②・③とも）</div>
+        <div class="fr"><span class="fl"></span><span class="fc"><button class="primary" id="demoBig">🎬 今すぐ試す</button> <span class="fxs-d sub" style="margin:0">本番が新しいタブで開き、必ず出ます（結果は保存されません）</span></span></div>
+      </div>
 
-      <h3>フェイント</h3>
-      <div class="row">出る確率
-        <input type="range" id="fkAll" min="0" max="100" step="5" value="${st.fakeRate ?? 25}" style="width:240px;accent-color:#ff6b3d">
-        <b id="fkAllVal"></b></div>
-      <div class="row">そのうち
-        <span style="color:#8a5a00;font-weight:bold" data-step="fkFar" data-d="-1">途中で引き返す</span>
-        <input type="range" id="fkFar" min="0" max="100" step="5" value="${st.fakeFarRate ?? 50}" style="width:160px;accent-color:#2f6fd6">
-        <span style="color:#2f6fd6;font-weight:bold" data-step="fkFar" data-d="1">ちがう席まで行く</span></div>
-      <div class="row"><b id="fkFarVal" style="font-size:14px"></b></div>
-      <div class="hint">どれも席替えの結果は変わりません。「本番」は、この設定から始まります（「本番」の「🎬 設定」で、その場でも変えられます）。</div>
+      <div class="fxs fake">
+        <div class="fxs-h">🌀 フェイント <span>③一人ずつ</span></div>
+        <div class="fxs-d">名前のカードが、ちがう席へ行きそうになる</div>
+        <div class="fr"><span class="fl">出る確率</span><span class="fc">
+          <input type="range" id="fkAll" min="0" max="100" step="5" value="${st.fakeRate ?? 25}" style="accent-color:#ff6b3d"><b id="fkAllVal"></b></span></div>
+        <div class="fr"><span class="fl">そのうち</span><span class="fc">
+          <span style="color:#8a5a00;font-weight:bold" data-step="fkFar" data-d="-1">途中で引き返す</span>
+          <input type="range" id="fkFar" min="0" max="100" step="5" value="${st.fakeFarRate ?? 50}" style="width:130px;accent-color:#2f6fd6">
+          <span style="color:#2f6fd6;font-weight:bold" data-step="fkFar" data-d="1">ちがう席まで行く</span></span></div>
+        <div class="fr"><span class="fl"></span><span class="fc"><b id="fkFarVal" style="font-size:13px;font-weight:normal;color:#555"></b></span></div>
+      </div>
+      <div class="hint" style="margin-top:10px">どれも見せ方だけで、席替えの結果は変わりません。「本番」の「🎬 設定」でも、その場で変えられます。</div>
       </div>
       </div>
       </div>
