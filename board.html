@@ -656,8 +656,8 @@
     </div>
   </div>
 
-<script src="shim.js?v=v1.37"></script>
-<script src="core.js?v=v1.37"></script>
+<script src="shim.js?v=v1.38"></script>
+<script src="core.js?v=v1.38"></script>
 <script>
   let info = null;      // 教室の形・名前
   let prefs = {};       // みんなの希望 { 生徒のid: {type:'前'|'後ろ'|'固定', r, c} }
@@ -1312,7 +1312,7 @@
         b.style.cssText = 'position:fixed;left:2.4vw;top:2px;z-index:60;background:#fff6ea;border:1.5px solid #ff9f43;border-radius:8px;padding:0 10px;font-size:12px;line-height:17px;color:#8a4b00;pointer-events:none;white-space:nowrap';
         document.body.appendChild(b);
         const t = document.createElement('div');
-        t.innerHTML = '🎬 演出のお試し中<br><span style="font-size:.7em">②か③で「席替え完了！」のあとに、大どんでん返しが必ず出ます（結果は保存されません）</span>';
+        t.innerHTML = '🎬 演出のお試し中<div style="font-size:.7em;line-height:1.6;margin-top:6px"><span style="display:inline-block">②か③で「席替え完了！」のあとに、</span><span style="display:inline-block">大どんでん返しが必ず出ます</span><br><span style="display:inline-block;font-size:.85em">（結果は保存されません）</span></div>';
         t.style.cssText = 'position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:90;background:#fff6ea;border:3px solid #ff9f43;border-radius:16px;padding:18px 30px;font-size:30px;font-weight:bold;color:#8a4b00;text-align:center;pointer-events:none;box-shadow:0 8px 30px rgba(0,0,0,.25);transition:opacity .6s';
         document.body.appendChild(t);
         setTimeout(() => { t.style.opacity = '0'; }, 4000);
