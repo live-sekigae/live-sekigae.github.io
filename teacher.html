@@ -1275,8 +1275,7 @@
 
       <div class="st-col">
       <div class="fx" id="fxBox">
-      <div class="fx-head"><div class="fx-title">🎬 演出設定</div>
-        <div class="fx-now" id="fxNow">今の設定：入れかえチャンス ${st.dondenMin ?? 0}〜${st.dondenMax ?? 5}回　／　大どんでん返し 一人ずつ${st.bigRate ?? 50}%・テンポよく${st.bigRate2 ?? (st.big2 ? (st.bigRate ?? 50) : 50)}%　／　フェイント ${st.fakeRate ?? 25}%</div></div>
+      <div class="fx-head"><div class="fx-title">🎬 演出設定</div></div>
       <div class="fx-in">
       <div class="fxs chance">
         <div class="fxs-h">🔄 入れかえチャンス <span>一人ずつのとき</span></div>
@@ -1346,8 +1345,7 @@
     fkShow();
     $('fkAll').oninput = fkShow;
     $('fkFar').oninput = fkShow;
-    const fxNow = () => { $('fxNow').textContent = '今の設定：入れかえチャンス ' + (st.dondenMin ?? 0) + '〜' + (st.dondenMax ?? 5) +
-      '回　／　大どんでん返し 一人ずつ' + (st.bigRate ?? 50) + '%・テンポよく' + Number($('bigRate2').value) + '%　／　フェイント ' + (st.fakeRate ?? 25) + '%'; };
+    const fxNow = () => {};   // 「今の設定」の早見表は消した（すぐ下の枠で見られるため）
     const big2Label = () => { const v = Number($('bigRate2').value);
       $('bigRate2Val').textContent = v === 0 ? '0%（出ない）' : v === 100 ? '100%（毎回出る！）' : v + '%（約' + Math.round(100 / v * 10) / 10 + '回に1回）'; };
     big2Label();
