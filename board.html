@@ -656,8 +656,8 @@
     </div>
   </div>
 
-<script src="shim.js?v=v1.38"></script>
-<script src="core.js?v=v1.38"></script>
+<script src="shim.js?v=v1.39"></script>
+<script src="core.js?v=v1.39"></script>
 <script>
   let info = null;      // 教室の形・名前
   let prefs = {};       // みんなの希望 { 生徒のid: {type:'前'|'後ろ'|'固定', r, c} }
@@ -2603,7 +2603,7 @@
           if (left >= 3) {
             // 残りの席のどこに行くか、カードが迷いながら決まる（のこり5人〜3人）
             const e3 = order[i];
-            await hesitate(e3, map[e3.dataset.key], order.slice(i));
+            await hesitate(e3, shown2[e3.dataset.key], order.slice(i));   // 席に出る名前と同じ名前のカードで迷う（大どんでん返しの前は、ずらした名前）
             if (skip) break;
             revealSeat(e3, shown2); done.add(e3);
             e3.classList.add('suspense');
@@ -2623,7 +2623,7 @@
           drumroll(false);
           e.classList.remove('suspense');
           grid.classList.remove('focus');
-          revealSeat(e, map); done.add(e);
+          revealSeat(e, shown2); done.add(e);
           cymbal();
           await wait(left === 1 ? 500 : 800);
         }
