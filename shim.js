@@ -221,6 +221,20 @@
       window.navigator.standalone === true || localStorage.getItem('livesekigae:testApp') === '1';
   } catch (e) {}
   window.LS_IS_APP = isApp;
+  // 最初の画面の「アプリとして入れる」案内：機械に合わせて、押す場所を書く（アプリのときは下で消す）
+  if (!isApp) {
+    document.addEventListener('DOMContentLoaded', function () {
+      var ua = navigator.userAgent || '';
+      var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+      var android = /Android/.test(ua);
+      var t = ios
+        ? '📲 下（または上）の共有ボタン（四角から上向きの矢印）→「ホーム画面に追加」で、アプリとして使えます。'
+        : android
+          ? '📲 右上の「︙」→「ホーム画面に追加」（または「アプリをインストール」）で、アプリとして使えます。'
+          : '📲 アドレス欄の右はしの「インストール」のマークを押すと、アプリとして使えます。';
+      document.querySelectorAll('.pwaHint').forEach(function (el) { el.textContent = t; });
+    });
+  }
   if (!isApp) return;
   var isIOSApp = window.navigator.standalone === true || localStorage.getItem('livesekigae:testApp') === '1';
   var same = function (u) { try { return new URL(u, location.href).origin === location.origin; } catch (e) { return false; } };
