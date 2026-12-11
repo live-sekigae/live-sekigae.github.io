@@ -116,8 +116,8 @@
   .fxs-h span { font-size: 12.5px; font-weight: bold; color: #fff; background: #8a94a6; border-radius: 99px; padding: 2px 9px; margin-left: 6px; vertical-align: 2px; }
   .fxs.big .fxs-h span { background: #f08a24; }
   .fxs-d { font-size: 13px; color: #777; margin: 2px 0 6px; }
-  .fxs-d.sub { font-size: 12px; color: #888; margin: -2px 0 6px 8.5em; }
-  .fr { display: grid; grid-template-columns: 8em 1fr; align-items: center; gap: 10px; margin: 6px 0; }
+  .fxs-d.sub { font-size: 12px; color: #888; margin: -2px 0 6px 9em; }
+  .fr { display: grid; grid-template-columns: 8.5em 1fr; align-items: center; gap: 10px; margin: 6px 0; }
   .fl { font-weight: bold; color: #445; font-size: 14.5px; }
   .fc { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .fc input[type=range] { width: 200px; }
@@ -1277,7 +1277,7 @@
         <div class="fr"><span class="fl">回数</span><span class="fc">
           <select id="dMin">${[0,1,2,3,4,5].map(v => '<option' + ((st.dondenMin ?? 0) === v ? ' selected' : '') + '>' + v + '</option>').join('')}</select> 〜
           <select id="dMax">${[0,1,2,3,4,5].map(v => '<option' + ((st.dondenMax ?? 5) === v ? ' selected' : '') + '>' + v + '</option>').join('')}</select> 回（ランダム）</span></div>
-        <div class="fr"><span class="fl">始まる</span><span class="fc"><select id="chanceFrom">${[[25, "4分の1が発表されてから"], [33, "3分の1が発表されてから（おすすめ）"], [50, "半分が発表されてから"], [67, "3分の2が発表されてから"]].map(o => '<option value="' + o[0] + '"' + ((st.chanceFrom ?? 33) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('')}</select></span></div>
+        <div class="fr"><span class="fl">発動</span><span class="fc"><select id="chanceFrom">${[[25, "4分の1が発表されてから"], [33, "3分の1が発表されてから（おすすめ）"], [50, "半分が発表されてから"], [67, "3分の2が発表されてから"]].map(o => '<option value="' + o[0] + '"' + ((st.chanceFrom ?? 33) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('')}</select></span></div>
       </div>
 
       <div class="fxs big">
@@ -1287,11 +1287,11 @@
           <input type="range" id="bigRate" min="0" max="100" step="10" value="${st.bigRate ?? 50}" style="accent-color:#ffb300"><b id="bigRateVal"></b></span></div>
         <div class="fr"><span class="fl">確率（②）</span><span class="fc">
           <input type="range" id="bigRate2" min="0" max="100" step="10" value="${st.bigRate2 ?? (st.big2 ? (st.bigRate ?? 50) : 50)}" style="accent-color:#ffb300"><b id="bigRate2Val"></b></span></div>
-        <div class="fr"><span class="fl">始まる（③）</span><span class="fc"><select id="bigFrom">${[[50, "半分が発表されてから"], [67, "3分の2が発表されてから（おすすめ）"], [75, "4分の3が発表されてから"]].map(o => '<option value="' + o[0] + '"' + ((st.bigFrom ?? 67) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('')}</select></span></div>
+        <div class="fr"><span class="fl">発動（③）</span><span class="fc"><select id="bigFrom">${[[50, "半分が発表されてから"], [67, "3分の2が発表されてから（おすすめ）"], [75, "4分の3が発表されてから"]].map(o => '<option value="' + o[0] + '"' + ((st.bigFrom ?? 67) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('')}</select></span></div>
         <div class="fr"><span class="fl"></span><span class="fc"><label><input type="checkbox" id="bigLate"${st.bigLate === false ? '' : ' checked'}> 終わりに近いほど出やすく（おすすめ）</label></span></div>
         <div class="fr"><span class="fl">完了のあと</span><span class="fc">
           <input type="range" id="bigEndRate" min="0" max="100" step="10" value="${st.bigEndRate ?? 50}" style="accent-color:#ffb300"><b id="bigEndRateVal"></b></span></div>
-        <div class="fxs-d sub">「完了のあと」＝「席替え完了！」と出たあとに画面が止まって始まる割合（②・③とも）</div>
+        <div class="fxs-d sub">「完了のあと」＝「席替え完了！」と出たあと、画面が止まって大どんでん返しが発動する割合（②・③とも）</div>
         <div class="fr"><span class="fl"></span><span class="fc"><button class="primary" id="demoBig">🎬 今すぐ試す</button> <span class="fxs-d sub" style="margin:0">本番が新しいタブで開き、必ず出ます（結果は保存されません）</span></span></div>
       </div>
 

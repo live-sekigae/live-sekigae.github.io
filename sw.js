@@ -1,5 +1,5 @@
 /* オフラインでも開けるように、アプリのファイルをこの機械にとっておく */
-const CACHE = 'live-sekigae-v1.23';
+const CACHE = 'live-sekigae-v1.24';
 const FILES = ["./", "index.html", "teacher.html", "board.html", "shim.js", "core.js", "data.js", "license.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/favicon.png", "icons/icon-maskable-512.png", "bg/top.jpg", "bg/board.jpg", "bg/teacher.jpg"];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
