@@ -269,9 +269,21 @@
       h.style.cssText = base + ';display:inline-block;margin-right:10px';
       hd.insertBefore(h, hd.firstChild);
     } else {
-      // 本番：右上のすみ（「音あり」のボタンの上のすき間）
-      h.style.cssText = base + ';position:fixed;right:6px;top:4px;z-index:65';
-      document.body.appendChild(h);
+      // 本番：「音あり」のボタンのとなりに、同じ形のボタンとして置く
+      //   （画面の右上のすみは、iPhone・iPad では画面を引き出す操作の場所で、押してもなかなか反応しないため）
+      var snd = document.getElementById('sound');
+      if (snd && snd.parentElement) {
+        var hb = document.createElement('button');
+        hb.id = 'pwaHome';
+        hb.className = 'small';
+        hb.title = '最初の画面へ';
+        hb.textContent = '🏠';
+        hb.onclick = function () { location.href = './'; };
+        snd.parentElement.appendChild(hb);
+      } else {
+        h.style.cssText = base + ';position:fixed;right:12px;top:12px;z-index:65';
+        document.body.appendChild(h);
+      }
     }
   });
 })();
