@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#13c2a3">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.49">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.49">
+<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.50">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.50">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ライブ席替え">
@@ -106,6 +106,7 @@
   .rs-prev { margin-top: 8px; font-size: 13px; color: #555; }
   .rs-prev span { display: inline-block; border: 1px solid #333; padding: 2px 8px; color: #000; background: #fff; }
   .rs-hint { font-size: 12.5px; color: #777; margin-top: 8px; line-height: 1.6; }
+  .ord-band { background: #fff3d6; border: 2px solid #f0a030; color: #7a4300; font-weight: bold; font-size: 16px; border-radius: 10px; padding: 10px 14px; margin-bottom: 10px; }
   .rs-btn.go { width: 100%; margin-top: 12px; background: #13a37f; border-color: #13a37f; color: #fff; }
   .oo-row { display: grid; grid-template-columns: 4.6em 1fr 1fr; gap: 6px; align-items: center; margin-top: 6px; }
   .oo-row .lb { font-size: 13px; color: #555; line-height: 1.2; }
@@ -314,8 +315,8 @@
     </div>
   </div>
 
-<script src="shim.js?v=v1.49"></script>
-<script src="core.js?v=v1.49"></script>
+<script src="shim.js?v=v1.50"></script>
+<script src="core.js?v=v1.50"></script>
 <script>
   /* ============================================================
    * 準備
@@ -1906,7 +1907,10 @@
         </div>` : ''}
         <div class="rs-card">
           <div class="rs-h">📋 出席番号順の座席<span class="help" tabindex="0">？<span class="pop">見る・印刷するだけで、席替えの結果は変わりません。<br>並べ方はクラスごとに覚えておき、「本番」の「📋 座席を表示」でも使います。<br>${multiKumi ? '「組ごとのエリア」を使うと、それぞれの組のエリアの中で、①〜④の並べ方で並べます。' : ''}</span></span></div>
-          ${areaEdit ? `<div class="rs-area-now" style="font-size:14px">左の図で、組ごとのエリアを選んでいます。<br>選び終わったら、左の「決定」か「終わる」を押してください。</div>` : `
+          ${areaEdit ? `<div class="rs-area-now" style="font-size:14px">左の図で、組ごとのエリアを選んでいます。<br>選び終わったら、左の「決定」か「終わる」を押してください。</div>` : !orderPreview ? `
+          <div class="rs-area-now" style="font-size:13.5px">名簿の番号の順に並べた座席を、見たり印刷したりできます（席替えの結果は変わりません）。</div>
+          <button class="rs-btn go" id="ordShow">👀 出席番号順で表示する</button>` : `
+          <div class="rs-area-now" style="font-size:13px;margin-bottom:2px">並べ方（押すと、すぐ左の図が変わります）</div>
           <div class="oo-row"><span class="lb">① はじめ</span>${obtn('right', [['0', '左前から'], ['1', '右前から']], oo.right ? '1' : '0')}</div>
           <div class="oo-row"><span class="lb">② 向き</span>${obtn('dir', [['col', '縦（前→後）'], ['row', '横（左→右）']], oo.dir === 'row' ? 'row' : 'col')}</div>
           <div class="oo-row"><span class="lb">③ 折り返し</span>${obtn('snake', [['0', 'なし'], ['1', 'ジグザグ']], oo.snake ? '1' : '0')}</div>
@@ -1920,7 +1924,7 @@
               : '組の順（A組→B組…）に、教室全体へ続けて並べます'}</div>
             ${useArea ? `<button class="oo-edit" id="areaBtn">🎨 ${areaDone ? 'エリアを直す' : 'エリアを決める'}</button>` : ''}
           </div>` : ''}
-          ${orderPreview ? '<button class="rs-btn back" id="ordBack">↩ 最新の座席表にもどる</button>' : '<button class="rs-btn go" id="ordShow">👀 出席番号順で表示する</button>'}`}
+          <button class="rs-btn back" id="ordBack">↩ 席替えの結果にもどる</button>`}
         </div>
         ${res ? `
         <div class="rs-card">
@@ -1960,7 +1964,8 @@
       <div class="rs-wrap">
         <div class="rs-main">
           ${areaEdit && roomNow ? areaEditor(roomNow) : res
-            ? `<h2>${esc(cls.name)}　${res.order ? '出席番号順の座席表' : '座席表'}（${esc(res.time)}）　${resultFlip ? '教卓から見た図' : '生徒から見た図'}</h2>
+            ? `${orderPreview ? '<div class="ord-band">📋 いま表示しているのは「出席番号順」の並びです（席替えの結果ではありません）</div>' : ''}
+               <h2>${esc(cls.name)}　${res.order ? '出席番号順（' + esc(res.time) + '）' : '席替えの結果（' + esc(res.time) + '）'}　${resultFlip ? '教卓から見た図' : '生徒から見た図'}</h2>
                ${seatChart(r, res.cells, resultFlip, 'big')}`
             : '<p>まだ席替えをしていません。「本番」で席替えをすると、ここに結果が出ます。<br>右の「出席番号順の座席」から、出席番号順の座席を見たり印刷したりできます。</p>'}
         </div>
@@ -2105,7 +2110,7 @@
     }
   } catch (e) {}
 </script>
-<script src="data.js?v=v1.49"></script>
-<script src="license.js?v=v1.49"></script>
+<script src="data.js?v=v1.50"></script>
+<script src="license.js?v=v1.50"></script>
 </body>
 </html>
