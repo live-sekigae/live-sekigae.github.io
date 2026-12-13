@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#13c2a3">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.50">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.50">
+<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.51">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.51">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ライブ席替え">
@@ -82,6 +82,7 @@
   @media (hover: hover) { .help:hover .pop { display: block; } }
   .help.open .pop { display: block; }
   .help.left .pop { left: 0; transform: none; }
+  .rs-side .help .pop { left: auto; right: -14px; transform: none; width: 280px; }
   /* 座席表・印刷タブ：左に座席表、右にボタンの欄 */
   /* 座席表のすぐ右にボタンの欄を置く。画面が狭いとき（拡大したとき）は、自動で座席表の下に回る */
   .rs-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 28px; align-items: start; }
@@ -98,7 +99,11 @@
   .rs-btn { padding: 12px 6px; font-size: 15px; background: #fff; border: 2px solid #c9d3e3; border-radius: 10px; font-weight: bold; }
   .rs-btn.small { padding: 8px 4px; font-size: 14px; white-space: nowrap; }
   .rs-btn.on { background: #2f6fd6; border-color: #2f6fd6; color: #fff; }
-  .rs-btn.print { background: #2f6fd6; border-color: #2f6fd6; color: #fff; }
+  .rs-btn.print { background: #ff6b3d; border-color: #e5531f; color: #fff; font-size: 16px; padding: 14px 4px; box-shadow: 0 3px 0 #c2410c; }
+  .rs-btn.print:active { transform: translateY(2px); box-shadow: 0 1px 0 #c2410c; }
+  .rs-btn.print small { display: block; font-size: 12px; font-weight: normal; margin-top: 2px; }
+  .rs-set { margin-top: 14px; border-top: 1px dashed #c9d3e3; padding-top: 4px; }
+  .rs-set > .t { font-size: 14px; font-weight: bold; color: #444; margin-top: 8px; }
   .rs-btn.back { width: 100%; margin-top: 8px; background: #ff6b3d; border-color: #ff6b3d; color: #fff; }
   .rs-date { margin-top: 8px; font-size: 14px; display: flex; align-items: center; gap: 6px; }
   .rs-date input { width: 6.5em; font-size: 16px; padding: 4px 6px; border: 1px solid #bbb; border-radius: 6px; }
@@ -315,8 +320,8 @@
     </div>
   </div>
 
-<script src="shim.js?v=v1.50"></script>
-<script src="core.js?v=v1.50"></script>
+<script src="shim.js?v=v1.51"></script>
+<script src="core.js?v=v1.51"></script>
 <script>
   /* ============================================================
    * 準備
@@ -1930,9 +1935,10 @@
         <div class="rs-card">
           <div class="rs-h">🖨 印刷</div>
           <div class="rs-2">
-            <button class="rs-btn print pr" data-flip="0">生徒から見た図</button>
-            <button class="rs-btn print pr" data-flip="1">教卓から見た図</button>
+            <button class="rs-btn print pr" data-flip="0">🖨 印刷する<small>生徒から見た図</small></button>
+            <button class="rs-btn print pr" data-flip="1">🖨 印刷する<small>教卓から見た図</small></button>
           </div>
+          <div class="rs-set"><div class="t">⚙ 印刷の設定<span class="help" tabindex="0">？<span class="pop">苗字だけ・名前だけでも、同じ苗字（名前）の人がいるときはフルネームで出します。<br>ローマ字は、ふりがなと漢字から自動で作ります（のばす音は書きません。例：さとう → Sato、たけのうち → Takenouchi）。書き方がちがう人は、名簿の「ローマ字」の欄で直せます。<br>ふりがなが入っていない人は、漢字で出します。<br>日付は印刷のときだけ変わります（席替えの記録は変わりません）。<br>ここの設定は、「本番」から印刷するときも同じになります。</span></span></div>
           <div class="rs-sub">名前</div>
           <div class="rs-3">${pbtn('printName', [['フルネーム', 'フルネーム'], ['苗字だけ', '苗字だけ'], ['名前だけ', '名前だけ']], po.name)}</div>
           <div class="rs-sub">名前の文字</div>
@@ -1943,7 +1949,6 @@
           <div class="rs-3">${pbtn('printPaper', [['A4', 'A4'], ['B4', 'B4'], ['A3', 'A3']], po.paper)}</div>
           <div class="rs-sub">文字の大きさ</div>
           <div class="rs-3">${pbtn('printSize', [['小', '小'], ['中', '中（自動）'], ['大', '大']], po.size)}</div>
-          <div class="rs-hint">苗字だけ・名前だけでも、同じ苗字（名前）の人がいるときはフルネームで出します。ローマ字は、ふりがなと漢字から自動で作ります（のばす音は書きません。例：さとう → Sato、たけのうち → Takenouchi）。書き方がちがう人は、名簿の「ローマ字」の欄で直せます。ふりがなが入っていない人は、漢字で出します。</div>
           <div class="rs-sub">性別の欄</div>
           <div class="rs-3">
             ${[['MF', 'M・F'], ['男女', '男・女'], ['なし', '出さない']].map(([v, l]) =>
@@ -1956,7 +1961,7 @@
           </div>
           ${head.indexOf('D') >= 0 ? `<div class="rs-date">日付 <input id="phDate" value="${esc(pDate)}" maxlength="20"> <button class="rs-btn small" id="phDateReset">もとにもどす</button></div>` : ''}
           <div class="rs-prev">${headPrev ? '見出し：<span>' + esc(headPrev) + '</span>' : '見出しは出しません'}</div>
-          <div class="rs-hint">日付は印刷のときだけ変わります（席替えの記録は変わりません）。性別の欄と見出しの選び方は、「本番」から印刷するときも同じになります。</div>
+          </div>
         </div>` : ''}
       </aside>`;
     const r = res ? (rooms[res.roomId] || curRoom()) : null;
@@ -2110,7 +2115,7 @@
     }
   } catch (e) {}
 </script>
-<script src="data.js?v=v1.50"></script>
-<script src="license.js?v=v1.50"></script>
+<script src="data.js?v=v1.51"></script>
+<script src="license.js?v=v1.51"></script>
 </body>
 </html>
