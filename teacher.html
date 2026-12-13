@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#13c2a3">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.48">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.48">
+<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.49">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.49">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ライブ席替え">
@@ -84,9 +84,10 @@
   .help.left .pop { left: 0; transform: none; }
   /* 座席表・印刷タブ：左に座席表、右にボタンの欄 */
   /* 座席表のすぐ右にボタンの欄を置く。画面が狭いとき（拡大したとき）は、自動で座席表の下に回る */
-  .rs-wrap { display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
-  .rs-main { flex: 0 1 auto; max-width: 100%; overflow-x: auto; }
-  .rs-side { flex: 0 0 300px; display: flex; flex-direction: column; gap: 14px; }
+  .rs-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 28px; align-items: start; }
+  .rs-main { min-width: 0; overflow-x: auto; }
+  .rs-side { display: flex; flex-direction: column; gap: 14px; }
+  @media (max-width: 980px) { .rs-wrap { grid-template-columns: minmax(0, 1fr); } }
   .rs-card { border: 2px solid #dde3ec; border-radius: 14px; padding: 14px; background: #fafbfd; }
   .rs-h { font-weight: bold; font-size: 17px; margin-bottom: 10px; }
   .rs-sub { font-size: 14px; color: #555; margin: 12px 0 6px; }
@@ -106,8 +107,13 @@
   .rs-prev span { display: inline-block; border: 1px solid #333; padding: 2px 8px; color: #000; background: #fff; }
   .rs-hint { font-size: 12.5px; color: #777; margin-top: 8px; line-height: 1.6; }
   .rs-btn.go { width: 100%; margin-top: 12px; background: #13a37f; border-color: #13a37f; color: #fff; }
-  .rs-btn.area { width: 100%; margin-top: 12px; background: #fff7e6; border-color: #f0a030; color: #8a4b00; }
-  .rs-area-now { font-size: 13px; margin-top: 6px; color: #555; line-height: 1.6; }
+  .oo-row { display: grid; grid-template-columns: 4.6em 1fr 1fr; gap: 6px; align-items: center; margin-top: 6px; }
+  .oo-row .lb { font-size: 13px; color: #555; line-height: 1.2; }
+  .oo-row .rs-btn { padding: 7px 2px; font-size: 13.5px; }
+  .oo-box { margin-top: 12px; border-top: 1px dashed #c9d3e3; padding-top: 10px; }
+  .oo-box .t { font-size: 14px; font-weight: bold; color: #444; }
+  .oo-edit { width: 100%; margin-top: 6px; padding: 7px 4px; font-size: 13.5px; background: #fff; border: 2px solid #f0a030; color: #8a4b00; border-radius: 10px; font-weight: bold; }
+  .rs-area-now { font-size: 12.5px; margin-top: 4px; color: #555; line-height: 1.5; }
   /* 組ごとのエリア選び */
   .ar-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
   .ar-chip { padding: 8px 12px; border-radius: 999px; border: 3px solid transparent; font-weight: bold; font-size: 15px; cursor: pointer; }
@@ -308,8 +314,8 @@
     </div>
   </div>
 
-<script src="shim.js?v=v1.48"></script>
-<script src="core.js?v=v1.48"></script>
+<script src="shim.js?v=v1.49"></script>
+<script src="core.js?v=v1.49"></script>
 <script>
   /* ============================================================
    * 準備
@@ -1749,7 +1755,7 @@
   }
   function ordLabel(o) {
     return (o.right ? '右前から' : '左前から') + '・' + (o.dir === 'row' ? '横' : '縦') + (o.snake ? '・折り返し' : '') + (o.block ? '・かたまりごと' : '') +
-      (Object.keys(o.areas || {}).length && kumiCounts().length > 1 ? '・組ごとのエリア' : '');
+      (o.useArea !== false && Object.keys(o.areas || {}).length && kumiCounts().length > 1 ? '・組ごとのエリア' : '');
   }
   async function showOrder() {
     try {
@@ -1872,6 +1878,7 @@
       return Math.max(...rs) - Math.min(...rs) + 1 > rs.length || Math.max(...cs) - Math.min(...cs) + 1 > cs.length;
     })();
     const areaDone = kc.filter(x => (oo.areas[x.k] || []).length === x.n).length;
+    const useArea = oo.useArea !== false;
     const obtn = (key, list, cur) => list.map(([v, l]) =>
       '<button class="rs-btn small oopt' + (cur === v ? ' on' : '') + '" data-k="' + key + '" data-v="' + v + '">' + l + '</button>').join('');
     const sexMark = cls.settings.sexMark || 'MF';
@@ -1896,7 +1903,26 @@
             <button class="rs-btn${resultFlip ? '' : ' on'}" data-view="0">生徒から見た図</button>
             <button class="rs-btn${resultFlip ? ' on' : ''}" data-view="1">教卓から見た図</button>
           </div>
+        </div>` : ''}
+        <div class="rs-card">
+          <div class="rs-h">📋 出席番号順の座席<span class="help" tabindex="0">？<span class="pop">見る・印刷するだけで、席替えの結果は変わりません。<br>並べ方はクラスごとに覚えておき、「本番」の「📋 座席を表示」でも使います。<br>${multiKumi ? '「組ごとのエリア」を使うと、それぞれの組のエリアの中で、①〜④の並べ方で並べます。' : ''}</span></span></div>
+          ${areaEdit ? `<div class="rs-area-now" style="font-size:14px">左の図で、組ごとのエリアを選んでいます。<br>選び終わったら、左の「決定」か「終わる」を押してください。</div>` : `
+          <div class="oo-row"><span class="lb">① はじめ</span>${obtn('right', [['0', '左前から'], ['1', '右前から']], oo.right ? '1' : '0')}</div>
+          <div class="oo-row"><span class="lb">② 向き</span>${obtn('dir', [['col', '縦（前→後）'], ['row', '横（左→右）']], oo.dir === 'row' ? 'row' : 'col')}</div>
+          <div class="oo-row"><span class="lb">③ 折り返し</span>${obtn('snake', [['0', 'なし'], ['1', 'ジグザグ']], oo.snake ? '1' : '0')}</div>
+          ${hasAisle ? `<div class="oo-row"><span class="lb">④ 通路で</span>${obtn('block', [['0', '区切らない'], ['1', 'かたまりごと']], oo.block ? '1' : '0')}</div>` : ''}
+          ${multiKumi ? `<div class="oo-box">
+            <div class="oo-row" style="margin-top:0"><span class="lb t">組ごとの<br>エリア</span>${obtn('useArea', [['0', '使わない'], ['1', '使う']], useArea ? '1' : '0')}</div>
+            <div class="rs-area-now">${useArea
+              ? (areaDone ? '決まっている組：' + kc.filter(x => (oo.areas[x.k] || []).length === x.n).map(x => esc(x.k) + '組').join('・') +
+                  (areaDone < kc.length ? '<br>決まっていない組は、あいている席に並べます' : '') + '<br>それぞれのエリアの中で、①〜④の並べ方で並べます'
+                : 'まだエリアが決まっていません。下のボタンで決めてください')
+              : '組の順（A組→B組…）に、教室全体へ続けて並べます'}</div>
+            ${useArea ? `<button class="oo-edit" id="areaBtn">🎨 ${areaDone ? 'エリアを直す' : 'エリアを決める'}</button>` : ''}
+          </div>` : ''}
+          ${orderPreview ? '<button class="rs-btn back" id="ordBack">↩ 最新の座席表にもどる</button>' : '<button class="rs-btn go" id="ordShow">👀 出席番号順で表示する</button>'}`}
         </div>
+        ${res ? `
         <div class="rs-card">
           <div class="rs-h">🖨 印刷</div>
           <div class="rs-2">
@@ -1928,22 +1954,6 @@
           <div class="rs-prev">${headPrev ? '見出し：<span>' + esc(headPrev) + '</span>' : '見出しは出しません'}</div>
           <div class="rs-hint">日付は印刷のときだけ変わります（席替えの記録は変わりません）。性別の欄と見出しの選び方は、「本番」から印刷するときも同じになります。</div>
         </div>` : ''}
-        <div class="rs-card">
-          <div class="rs-h">📋 出席番号順の座席</div>
-          <div class="rs-sub" style="margin-top:0">① はじめの席（生徒から見て）</div>
-          <div class="rs-2">${obtn('right', [['0', '左前から'], ['1', '右前から']], oo.right ? '1' : '0')}</div>
-          <div class="rs-sub">② 並べる向き</div>
-          <div class="rs-2">${obtn('dir', [['col', '縦（前→後ろ）'], ['row', '横（左→右）']], oo.dir === 'row' ? 'row' : 'col')}</div>
-          <div class="rs-sub">③ 折り返し</div>
-          <div class="rs-2">${obtn('snake', [['0', 'なし'], ['1', 'あり（ジグザグ）']], oo.snake ? '1' : '0')}</div>
-          ${hasAisle ? `<div class="rs-sub">④ 通路での区切り</div>
-          <div class="rs-2">${obtn('block', [['0', '教室全体で'], ['1', 'かたまりごと']], oo.block ? '1' : '0')}</div>` : ''}
-          ${multiKumi ? `<button class="rs-btn area" id="areaBtn">🎨 クラスごとにエリア分けして配置する</button>
-          <div class="rs-area-now">${areaDone ? '決まっている組：' + kc.filter(x => (oo.areas[x.k] || []).length === x.n).map(x => esc(x.k) + '組').join('・') : 'まだエリアは決まっていません（決めなければ、組の順に続けて並べます）'}</div>` : ''}
-          <button class="rs-btn go" id="ordShow">${orderPreview ? '🔄 この並べ方で表示しなおす' : '👀 この並べ方で表示する'}</button>
-          ${orderPreview ? '<button class="rs-btn back" id="ordBack">↩ 最新の座席表にもどる</button>' : ''}
-          <div class="rs-hint">選ぶと、すぐに左の図が出席番号順になります。見る・印刷するだけで、席替えの結果は変わりません。並べ方はクラスごとに覚えておき、「本番」の「📋 座席を表示」でも使います。</div>
-        </div>
       </aside>`;
     const r = res ? (rooms[res.roomId] || curRoom()) : null;
     $('main').innerHTML = `
@@ -1990,6 +2000,11 @@
         const o = ordOpt(), k = b.dataset.k, v = b.dataset.v;
         o[k] = k === 'dir' ? v : v === '1';
         saveClass();
+        if (k === 'useArea' && v === '1' && !kumiCounts().some(x => (o.areas[x.k] || []).length)) {   // まだエリアがないときは、すぐに選ぶ画面へ
+          const first = kumiCounts()[0];
+          areaEdit = { kumi: first.k, sel: new Set(), clsId: clsId };
+          drawResult(); return;
+        }
         if (areaEdit) drawResult(); else showOrder();
       };
     });
@@ -2090,7 +2105,7 @@
     }
   } catch (e) {}
 </script>
-<script src="data.js?v=v1.48"></script>
-<script src="license.js?v=v1.48"></script>
+<script src="data.js?v=v1.49"></script>
+<script src="license.js?v=v1.49"></script>
 </body>
 </html>

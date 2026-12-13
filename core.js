@@ -898,6 +898,7 @@ function cleanOrder_(o) {
     dir: o.dir === 'row' ? 'row' : 'col',   // col＝縦（前→後ろ）、row＝横（左→右）
     snake: o.snake === true,          // 折り返す（ジグザグ）
     block: o.block === true,          // 通路で区切られたかたまりごとに埋める
+    useArea: o.useArea !== false,     // 組ごとのエリアを使う（はじめは使う）
     areas: areas,                     // 組ごとのエリア { 組: ['行-列', ...] }
   };
 }
@@ -960,7 +961,7 @@ function bOrder(classId, opt, save) {
     const pairs = [];   // [生徒, 席]
     const usedK = new Set();
     let rest = studs;
-    if (kumiList.length > 1 && Object.keys(o.areas).length) {
+    if (kumiList.length > 1 && o.useArea && Object.keys(o.areas).length) {
       rest = [];
       kumiList.forEach(k => {
         const mine = studs.filter(s => (s.kumi || '') === k);
