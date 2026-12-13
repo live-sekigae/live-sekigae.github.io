@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#13c2a3">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.43">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.43">
+<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.44">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.44">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ライブ席替え">
@@ -136,6 +136,7 @@
   .seat.spin .name { color: #999; }
   .seat.pop { animation: pop .45s ease; border-color: #4caf50; }
   body.picking .seat:not(.empty) { cursor: pointer; outline: 3px dashed #f08a24; outline-offset: 2px; }
+  body.wishMode:not(.picking) .seat.pinned { cursor: pointer; }   /* 指定した席の名前をタッチすると取り消せる */
   @keyframes pop {
     0% { transform: scale(.5) rotateY(90deg); }
     70% { transform: scale(1.12); }
@@ -656,8 +657,8 @@
     </div>
   </div>
 
-<script src="shim.js?v=v1.43"></script>
-<script src="core.js?v=v1.43"></script>
+<script src="shim.js?v=v1.44"></script>
+<script src="core.js?v=v1.44"></script>
 <script>
   let info = null;      // 教室の形・名前
   let prefs = {};       // みんなの希望 { 生徒のid: {type:'前'|'後ろ'|'固定', r, c} }
@@ -1081,9 +1082,19 @@
   }
 
   function onSeatClick(r, c) {
-    if (mode !== 'wish' || !picking) return;
+    if (mode !== 'wish') return;
     const k = seatKey(r, c);
     const pin = pins();
+    if (!picking) {
+      // 席に入っている名前をタッチしたら、その人の「席を指定」を取り消す
+      if (cells || !pin[k] || dragJustEnded) return;
+      const id = pin[k];
+      delete prefs[id];
+      say(dn(id) + ' さんの席の指定を取り消しました');
+      save();
+      draw();
+      return;
+    }
     if (pin[k] && pin[k] !== picking) delete prefs[pin[k]]; // 前にそこを指定していた人は「希望なし」に
     prefs[picking] = { type: '固定', r: r, c: c };
     picking = null;
