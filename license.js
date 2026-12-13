@@ -7,7 +7,7 @@
  * ========================================================== */
 (function () {
   'use strict';
-  var SHOP_URL = '';   // BOOTHの販売ページができたら、ここにURLを入れる
+  var SHOP_URL = 'https://note.com/classroom_kobo/n/nd77e7ed73c76';   // note の有料記事（購入キーを売っている記事）
   var KEY_STORE = 'livesekigae:license:v1';
   // 受けつける購入キーの指紋（キーを変えても、前のキーで買った人が使えるように並べておく）
   var VALID = ['a22e6824795dcfd98aefb13bdb012415406a02c75a9dde869e21bf3288a0b78d'];
