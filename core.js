@@ -23,7 +23,7 @@ const TRY_MS = 8000;           // 探す時間の上限（ミリ秒）
 //   9＝すみとすみ（ななめ向かいにいちばん離す）、10＝左端と右端（左右にいちばん離す）、11＝一番前と一番後ろ（前後にいちばん離す）
 const FAR = 9, FAR_LR = 10, FAR_FB = 11;
 const isFar_ = lv => lv === FAR || lv === FAR_LR || lv === FAR_FB;
-const LAYOUT_MAX = 15;         // 教室の大きさ（15行×15列まで）
+const LAYOUT_MAX = 20;         // 教室の大きさ（20行×20列まで。広い教室で、通路を入れても足りるように）
 const DESK_POS = ['左', '真ん中', '右'];
 const NAME_MODES = ['フルネーム', '苗字だけ', '名前だけ'];
 
@@ -730,6 +730,67 @@ function tSaveRoom(id, r) {
     const room = cleanRoom_(r);
     writeObj_('room', id, room);
     return room;
+  });
+}
+
+/**
+ * 通路（切れ目）を入れる・消す
+ *   axis：'r'＝横の通路（行を1つ入れる）、'c'＝縦の通路（列を1つ入れる）
+ *   add = true ：at 行（列）目に、机のない行（列）を入れる。at 行目から後ろは1つずつずれる
+ *   add = false：at 行（列）目（机のない行・列）を消す。後ろは1つずつ前にずれる
+ *   席を固定した生徒・みんなの希望の「席を指定」・前回の席・最新の座席表も、同じようにずらす
+ */
+function tAisle(classId, axis, at, add) {
+  return withLock_(() => {
+    const st = readStore_();
+    const cls = st.class[classId];
+    if (!cls) throw new Error('クラスが見つかりません。');
+    const room = st.room[cls.roomId];
+    if (!room) throw new Error('教室が見つかりません。');
+    const isR = axis === 'r';
+    const size = isR ? room.rows : room.cols;
+    at = Math.floor(Number(at));
+    if (add) {
+      if (size >= LAYOUT_MAX) throw new Error('PUBLIC:教室は ' + LAYOUT_MAX + '行×' + LAYOUT_MAX + '列までです。通路を入れるには、先に行（列）を減らしてください。');
+      if (!(at >= 1 && at <= size + 1)) throw new Error('PUBLIC:通路を入れる場所がちがいます。');
+    } else {
+      if (!(at >= 1 && at <= size)) throw new Error('PUBLIC:通路を消す場所がちがいます。');
+      if ((room.desks || []).some(k => Number(String(k).split('-')[isR ? 0 : 1]) === at))
+        throw new Error('PUBLIC:この' + (isR ? '行' : '列') + 'には机があるので、通路として消せません。');
+      if (size <= 1) throw new Error('PUBLIC:これ以上は消せません。');
+    }
+    // v（行または列の番号）を、新しい番号にする。消す行（列）そのものは 0（使わない）
+    const mv = v => add ? (v >= at ? v + 1 : v) : (v === at ? 0 : v > at ? v - 1 : v);
+    const mvKey = k => {
+      const a = String(k).split('-').map(Number);
+      if (isR) a[0] = mv(a[0]); else a[1] = mv(a[1]);
+      return a[0] > 0 && a[1] > 0 ? a[0] + '-' + a[1] : '';
+    };
+    room.desks = (room.desks || []).map(mvKey).filter(Boolean);
+    if (isR) room.rows = size + (add ? 1 : -1); else room.cols = size + (add ? 1 : -1);
+    (cls.students || []).forEach(s => {
+      if (isR && s.fixR) s.fixR = mv(s.fixR);
+      if (!isR && s.fixC) s.fixC = mv(s.fixC);
+      if (!s.fixR || !s.fixC) { s.fixR = 0; s.fixC = 0; }
+    });
+    Object.keys(cls.prefs || {}).forEach(id => {
+      const p = cls.prefs[id];
+      if (p && p.r && p.c) {
+        if (isR) p.r = mv(p.r); else p.c = mv(p.c);
+        if (!p.r || !p.c) delete cls.prefs[id];
+      }
+    });
+    Object.keys(cls.last || {}).forEach(id => {
+      const k = mvKey(cls.last[id]);
+      if (k) cls.last[id] = k; else delete cls.last[id];
+    });
+    if (cls.result && cls.result.roomId === cls.roomId && cls.result.cells) {
+      cls.result.cells.forEach(x => { if (isR) x.r = mv(x.r); else x.c = mv(x.c); });
+    }
+    const clean = cleanRoom_(room);
+    writeObj_('room', cls.roomId, clean);
+    writeObj_('class', classId, cls);
+    return { room: clean, cls: cls };
   });
 }
 
