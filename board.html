@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#13c2a3">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.52">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.52">
+<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.53">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.53">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ライブ席替え">
@@ -27,7 +27,7 @@
     display: flex; align-items: center; gap: 1.2vw;
     padding: 1vh 2vw 0;
   }
-  .sample-tag { font-size: 2vh; font-weight: bold; background: #fff3c4; color: #8a5a00; border: 2px solid #f0b400;
+  .sample-tag { font-size: 0.5em; font-weight: bold; background: #fff3c4; color: #8a5a00; border: 2px solid #f0b400;
     border-radius: 99px; padding: 0.3vh 1vw; margin-left: 1vw; vertical-align: middle; }
   h1 { font-size: 4vh; margin: 0; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   header button, header select { flex-shrink: 0; }
@@ -702,8 +702,8 @@
     </div>
   </div>
 
-<script src="shim.js?v=v1.52"></script>
-<script src="core.js?v=v1.52"></script>
+<script src="shim.js?v=v1.53"></script>
+<script src="core.js?v=v1.53"></script>
 <script>
   let info = null;      // 教室の形・名前
   let prefs = {};       // みんなの希望 { 生徒のid: {type:'前'|'後ろ'|'固定', r, c} }
@@ -797,6 +797,30 @@
   const dn = id => disp[id] || (byId[id] ? byId[id].name : '');
 
   // 名前を、席のマスに入るいちばん大きな文字にする
+  // 文字が枠からはみ出すときは、入るまで文字を小さくする（エリアのボタン・見出し）
+  function fitBox(el, minRatio) {
+    if (!el || !el.isConnected || !el.offsetParent) return;
+    el.style.fontSize = '';
+    const base = parseFloat(getComputedStyle(el).fontSize);
+    let size = base;
+    const over = () => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1;
+    while (over() && size > base * (minRatio || 0.4)) { size *= 0.92; el.style.fontSize = size + 'px'; }
+  }
+  function fitLabels() {
+    document.querySelectorAll('button.lg.bulk').forEach(b => fitBox(b, 0.35));
+    const h = $('title');
+    if (h) {   // 見出し：「…」で切らず、まず札を「見本」に短くし、それでも入らなければ文字を小さくする
+      h.style.fontSize = '';
+      const tag = h.querySelector('.sample-tag');
+      if (tag) tag.textContent = '見本の名前';
+      if (tag && h.scrollWidth > h.clientWidth) tag.textContent = '見本';
+      const base = parseFloat(getComputedStyle(h).fontSize);
+      let size = base;
+      while (h.scrollWidth > h.clientWidth && size > base * 0.45) { size *= 0.93; h.style.fontSize = size + 'px'; }
+    }
+  }
+  let fitLabelsT = 0;
+  window.addEventListener('resize', () => { clearTimeout(fitLabelsT); fitLabelsT = setTimeout(fitLabels, 150); });
   function fit(el) {
     const nameEl = el.querySelector('.nrow') || el.querySelector('.name');
     if (!nameEl || !el.isConnected) return;
@@ -902,7 +926,8 @@
     const pos = info.deskPos || '左';    $('deskTop').querySelector('.tdesk').className = 'tdesk ' + side[pos];
     $('deskBottom').querySelector('.tdesk').className = 'tdesk ' + side[flip[pos]];
     placeDesk();
-    if (mode === 'wish') { drawChips(); grid.querySelectorAll('.seat').forEach(fit); }   // 説明の行が出入りして机の高さが変わるので、もう一度合わせる
+    if (mode === 'wish') { drawChips(); grid.querySelectorAll('.seat').forEach(fit); }
+    requestAnimationFrame(fitLabels);   // 説明の行が出入りして机の高さが変わるので、もう一度合わせる
     if (typeof fxPanel === 'function') fxPanel();
   }
 
@@ -3299,6 +3324,7 @@
     });
     $('title').textContent = d.title;
     if (d.sample) $('title').insertAdjacentHTML('beforeend', '<span class="sample-tag">見本の名前</span>');
+    requestAnimationFrame(fitLabels);
     makeDisplayNames();
     fillSelect($('room'), d.rooms, d.roomId);
     $('room').style.display = 'none';   // 教室はクラスごとに1つなので、授業画面では選ばない
