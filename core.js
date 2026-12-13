@@ -556,6 +556,7 @@ function cleanClass_(c, stored) {
     bigLate: st.bigLate !== false,                      // 大どんでん返しを、後ろになるほど出やすくする（最初はオン）
     bigEndRate: clampInt_(st.bigEndRate, 0, 100, 50),   // 大どんでん返しのうち「席替え完了！」のあとに出る割合（％）
     bigFakeRate: clampInt_(st.bigFakeRate, 0, 100, 10), // ニセの大どんでん返し（フリーズ→真っ暗→何も起きずに再開）が出る確率（％）。本物とは別のくじ
+    order: cleanOrder_(st.order),                       // 出席番号順の並べ方（はじめの席・向き・折り返し・通路での区切り・組ごとのエリア）
   };
   // みんなの希望・前回の席・結果は、先生用画面からは書きかえない（保存されているものを使う）
   const base = stored || c;
@@ -784,6 +785,10 @@ function tAisle(classId, axis, at, add) {
       const k = mvKey(cls.last[id]);
       if (k) cls.last[id] = k; else delete cls.last[id];
     });
+    const od = cls.settings && cls.settings.order;
+    if (od && od.areas) Object.keys(od.areas).forEach(k => {
+      od.areas[k] = (od.areas[k] || []).map(mvKey).filter(Boolean);
+    });
     if (cls.result && cls.result.roomId === cls.roomId && cls.result.cells) {
       cls.result.cells.forEach(x => { if (isR) x.r = mv(x.r); else x.c = mv(x.c); });
     }
@@ -877,25 +882,102 @@ function bShuffle(classId, arr, trial) {
   }
 }
 
+/** 出席番号順の並べ方の点検 */
+function cleanOrder_(o) {
+  o = o || {};
+  const areas = {};
+  if (o.areas && typeof o.areas === 'object') {
+    Object.keys(o.areas).slice(0, 50).forEach(k => {
+      const list = Array.isArray(o.areas[k]) ? o.areas[k] : [];
+      const keys = Array.from(new Set(list.map(String).filter(x => /^\d{1,2}-\d{1,2}$/.test(x)))).slice(0, 400);
+      if (keys.length) areas[String(k).slice(0, 20)] = keys;
+    });
+  }
+  return {
+    right: o.right === true,          // 右前から（生徒から見て）
+    dir: o.dir === 'row' ? 'row' : 'col',   // col＝縦（前→後ろ）、row＝横（左→右）
+    snake: o.snake === true,          // 折り返す（ジグザグ）
+    block: o.block === true,          // 通路で区切られたかたまりごとに埋める
+    areas: areas,                     // 組ごとのエリア { 組: ['行-列', ...] }
+  };
+}
+
+/**
+ * 出席番号順に並べる席の順番を作る
+ *   seats：席の一覧（r, c）。room：教室（通路を調べる）。o：並べ方
+ */
+function orderSeats_(seats, room, o) {
+  const usedR = new Set((room.desks || []).map(k => Number(String(k).split('-')[0])));
+  const usedC = new Set((room.desks || []).map(k => Number(String(k).split('-')[1])));
+  // かたまりの番号：その席より前（左）にある通路の数
+  const segR = r => { let n = 0; for (let i = 1; i < r; i++) if (!usedR.has(i)) n++; return n; };
+  const segC = c => { let n = 0; for (let j = 1; j < c; j++) if (!usedC.has(j)) n++; return n; };
+  const cx = c => o.right ? room.cols + 1 - c : c;   // 右前からのときは、左右を逆にして考える
+  const list = seats.map(x => {
+    const c2 = cx(x.c), sc = o.right ? segC(room.cols + 1) - segC(x.c) : segC(x.c);
+    return { x: x, r: x.r, c: c2, br: o.block ? segR(x.r) : 0, bc: o.block ? sc : 0 };
+  });
+  // かたまりの順：縦のときは左のかたまりから前→後ろ、横のときは前のかたまりから左→右
+  const groups = {};
+  list.forEach(y => { const g = o.dir === 'row' ? y.br * 100 + y.bc : y.bc * 100 + y.br; (groups[g] = groups[g] || []).push(y); });
+  const out = [];
+  Object.keys(groups).map(Number).sort((a, b) => a - b).forEach(g => {
+    const ys = groups[g];
+    const main = y => o.dir === 'row' ? y.r : y.c, sub = y => o.dir === 'row' ? y.c : y.r;
+    const lines = Array.from(new Set(ys.map(main))).sort((a, b) => a - b);
+    ys.sort((a, b) => {
+      const la = lines.indexOf(main(a)), lb = lines.indexOf(main(b));
+      if (la !== lb) return la - lb;
+      return o.snake && la % 2 === 1 ? sub(b) - sub(a) : sub(a) - sub(b);   // 折り返すときは、1つおきに逆向き
+    });
+    ys.forEach(y => out.push(y.x));
+  });
+  return out;
+}
+
 /**
  * 出席番号順に並べる（こっそり設定・みんなの希望は使わない）
  *   fromRight = false：生徒から見て左前から、true：右前から
  *   前から後ろへ、1列ずつ並べる
  */
 // 出席番号順の座席を作る。save が false なら、見る・印刷するだけ（席替えの結果や記録には残さない）
-function bOrder(classId, fromRight, save) {
+//   opt：並べ方。true/false なら「右前から／左前から」（ほかはクラスに保存した並べ方）。{...} ならその並べ方（ためしに見るとき）
+function bOrder(classId, opt, save) {
   return withLock_(() => {
     const st = readStore_();
     const ctx = context_(st, classId);
-    const seats = ctx.seats.slice().sort((a, b) =>
-      (fromRight ? b.c - a.c : a.c - b.c) || a.r - b.r);
+    const saved = cleanOrder_((ctx.cls.settings || {}).order);
+    const o = typeof opt === 'object' && opt ? cleanOrder_(opt) : saved;
+    if (typeof opt === 'boolean') o.right = opt;
     // 組ごとに、出席番号の順（組がないときは番号だけ）
     const studs = ctx.students.slice().sort((a, b) =>
       String(a.kumi).localeCompare(String(b.kumi), 'ja', { numeric: true }) ||
       (Number(a.rawNo) || 99999) - (Number(b.rawNo) || 99999) || String(a.rawNo).localeCompare(String(b.rawNo)));
+    const kumiList = Array.from(new Set(studs.map(s => s.kumi || '')));
+    const seatOf = {};
+    const allSeats = ctx.cfg.desks.map(x => ({ r: x.r, c: x.c }));   // 余る机もふくめた全部の机（余った席は、並べ方の最後の方が空く）
+    allSeats.forEach(x => (seatOf[key_(x.r, x.c)] = x));
+    const pairs = [];   // [生徒, 席]
+    const usedK = new Set();
+    let rest = studs;
+    if (kumiList.length > 1 && Object.keys(o.areas).length) {
+      rest = [];
+      kumiList.forEach(k => {
+        const mine = studs.filter(s => (s.kumi || '') === k);
+        const keys = (o.areas[k] || []).filter(x => seatOf[x] && !usedK.has(x));
+        if (!keys.length) { rest = rest.concat(mine); return; }
+        if (keys.length < mine.length) throw new Error('PUBLIC:' + k + '組のエリアの席が ' + (mine.length - keys.length) + ' 席足りません。「座席表・印刷」の「エリア分け」で選びなおしてください。');
+        keys.forEach(x => usedK.add(x));
+        const ss = orderSeats_(keys.map(x => seatOf[x]), ctx.room, o);
+        mine.forEach((s, i) => pairs.push([s, ss[i]]));
+      });
+    }
+    const free = orderSeats_(allSeats.filter(x => !usedK.has(key_(x.r, x.c))), ctx.room, o);
+    if (free.length < rest.length) throw new Error('PUBLIC:席が足りません。');
+    rest.forEach((s, i) => pairs.push([s, free[i]]));
     const now = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy/MM/dd HH:mm');
-    const cells = studs.map((s, i) => ({
-      id: s.id, no: s.no, name: s.name, kana: s.kana, roma: s.roma, sex: s.sex, r: seats[i].r, c: seats[i].c,
+    const cells = pairs.map(([s, x]) => ({
+      id: s.id, no: s.no, name: s.name, kana: s.kana, roma: s.roma, sex: s.sex, r: x.r, c: x.c,
     }));
     if (save === false) return { time: now, cells: cells, result: null };
     ctx.cls.result = { time: now, roomId: ctx.cls.roomId, cells: cells, order: true };

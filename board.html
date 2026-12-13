@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#13c2a3">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.47">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.47">
+<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.48">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.48">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ライブ席替え">
@@ -207,6 +207,43 @@
   #overNote { margin: 0.4vh auto 0; width: fit-content; max-width: 100%; font-size: 2.2vh; color: #8a2a00; text-align: center;
     background: #fff1e0; border: 2px solid #f08a24; border-radius: 1.2vh; padding: 0.5vh 1.4vw; }
   #overNote b { color: #d32f2f; }
+
+  /* ---------- はじめに「音を出しますか？」 ---------- */
+  #sndAsk { position: fixed; inset: 0; z-index: 200; background: rgba(20,30,50,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #sndAsk[hidden] { display: none; }
+  #sndAsk .box { background: #fff; border-radius: 20px; padding: 26px 30px 22px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,.35); max-width: 520px; width: 100%; }
+  #sndAsk h2 { margin: 0 0 6px; font-size: 26px; }
+  #sndAsk p { margin: 0 0 18px; font-size: 15px; color: #555; line-height: 1.6; }
+  #sndAsk .btns { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  #sndAsk button { font-size: 20px; padding: 12px 26px; }
+  #sndYes { background: #ff6b3d; color: #fff; box-shadow: 0 4px 0 #c4461f; }
+  #sndNo { background: #e3e8f0; color: #333; }
+
+  /* ---------- スマホを縦にしているとき ---------- */
+  #rotHint { position: fixed; inset: 0; z-index: 190; background: rgba(255,255,255,.97); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; padding: 24px; }
+  #rotHint .ph { font-size: 72px; animation: rotph 2.4s ease-in-out infinite; }
+  @keyframes rotph { 0%, 25% { transform: rotate(0deg); } 50%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0deg); } }
+  #rotHint b { font-size: 22px; color: #2f6fd6; }
+  #rotHint span { font-size: 15px; color: #555; line-height: 1.7; }
+  #rotHint button { font-size: 16px; padding: 10px 22px; background: #e3e8f0; color: #333; }
+  @media (orientation: portrait) and (max-width: 700px) {
+    body.rotAsk #rotHint { display: flex; }
+    /* 縦のままでも、上と下のボタンが切れないように、折り返して並べる */
+    body header { flex-wrap: wrap; justify-content: center; row-gap: 0.6vh; padding: 0.6vh 2vw 0; }
+    body header h1 { flex: 1 1 100%; text-align: center; font-size: 2.8vh; }
+    body #timeBox { display: none; }
+    body .hgrp { gap: 0.2vh; }
+    body .hcap { font-size: 1.2vh; }
+    body .hrow .tab { font-size: 1.9vh; padding: 0.6vh 3vw; }
+    body .hrow .small, body #cls { font-size: 1.6vh; }
+    body #shuffleBar { flex-wrap: wrap; row-gap: 1vh; gap: 1vh 3vw; padding: 0.5vh 2vw 1.5vh; }
+    body .orderBox { font-size: 1.4vh; }
+    body .modeBtn { font-size: 1.6vh; padding: 0.5vh 2.2vw; }
+    body #speed { width: 22vw; }
+    body #start, body #skipBtn, body #ordBack { flex: 1 1 100%; order: 9; font-size: 2.6vh; padding: 1.2vh 4vw; }
+    body #printBtns { flex: 1 1 100%; order: 9; }
+    body #printBtns .printBtn { font-size: 1.8vh; }
+  }
   #overNote[hidden] { display: none; }
   .legend #msg:empty { visibility: hidden; }
   #shuffleBar { display: flex; justify-content: center; align-items: center; gap: 1.5vw; padding: 0.5vh 1vw 2vh; flex-wrap: nowrap; }
@@ -531,6 +568,14 @@
 </style>
 </head>
 <body>
+  <div id="sndAsk" hidden><div class="box">
+    <h2>🔊 音を出しますか？</h2>
+    <p>席替えの演出には、ドラムロールなどの効果音があります。<br>あとから、上の「🔊 音あり／🔇 音なし」のボタンで切りかえられます。</p>
+    <div class="btns"><button id="sndYes">🔊 音を出す</button><button id="sndNo">🔇 音なしで使う</button></div>
+  </div></div>
+  <div id="rotHint"><div class="ph">📱</div><b>スマホを横向きにすると、見やすくなります</b>
+    <span>電子黒板やパソコン・iPad では、横長の画面で使います。<br>横にすると、この案内は消えます。</span>
+    <button id="rotStay">このまま縦で見る</button></div>
   <div id="bgLayer"></div>
   <header>
     <h1 id="title">席替え</h1>
@@ -590,7 +635,7 @@
   <div id="ordPop" hidden>
     <div class="pop-box">
       <div class="dd-title">📋 出席番号順の座席を表示</div>
-      <div class="ord-hint">席替えの結果は変わりません。見る・印刷するだけです。</div>
+      <div class="ord-hint">席替えの結果は変わりません。見る・印刷するだけです。<br>向き・折り返し・組ごとのエリアなどの並べ方は、「準備・設定」の「座席表・印刷」で決められます。</div>
       <div class="pop-btns">
         <button class="ordGo" data-right="0">左前から<br><small>（生徒から見て）</small></button>
         <button class="ordGo" data-right="1">右前から<br><small>（生徒から見て）</small></button>
@@ -657,8 +702,8 @@
     </div>
   </div>
 
-<script src="shim.js?v=v1.47"></script>
-<script src="core.js?v=v1.47"></script>
+<script src="shim.js?v=v1.48"></script>
+<script src="core.js?v=v1.48"></script>
 <script>
   let info = null;      // 教室の形・名前
   let prefs = {};       // みんなの希望 { 生徒のid: {type:'前'|'後ろ'|'固定', r, c} }
@@ -715,7 +760,7 @@
   // 机が1台もない列・行（通路）は細くする
   function tracks(n, used) {
     const a = [];
-    for (let i = 1; i <= n; i++) a.push(used.has(i) ? '1fr' : '0.3fr');
+    for (let i = 1; i <= n; i++) a.push(used.has(i) ? '1fr' : '0.12fr');
     if (flipped) a.reverse();
     return a.join(' ');
   }
@@ -1270,7 +1315,65 @@
     soundOn = !soundOn;
     $('sound').textContent = soundOn ? '🔊 音あり' : '🔇 音なし';
     if (!soundOn) drumroll(false);
+    unlockSound();
   };
+
+  /* ---------- マナーモードでも音が鳴るようにする ----------
+   * iPhone・iPad は、ブラウザの中で作った音を「マナーモードで消える音」としてあつかう。
+   * 新しい iPhone・iPad では audioSession で「動画や音楽と同じ音」にできる。古いものでは、
+   * 音のない短い音声を流しておくと、同じあつかいになる。どちらも、画面を押したときにしか始められない */
+  let silentEl = null;
+  function silentUrl() {
+    const n = 4000, buf = new ArrayBuffer(44 + n), v = new DataView(buf);
+    const w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true);
+    v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+    for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+    return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+  }
+  function unlockSound() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    if (!soundOn) { if (silentEl) silentEl.pause(); return; }
+    const isApple = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (isApple && !navigator.audioSession) {
+      try {
+        if (!silentEl) { silentEl = new Audio(silentUrl()); silentEl.loop = true; silentEl.setAttribute('playsinline', ''); }
+        const pr = silentEl.play(); if (pr && pr.catch) pr.catch(() => {});
+      } catch (e) {}
+    }
+    const a = audio();
+    if (a) {   // ごく短い無音を鳴らして、音を出せる状態にしておく
+      try { const b = a.createBuffer(1, 1, 22050), src = a.createBufferSource(); src.buffer = b; src.connect(a.destination); src.start(0); } catch (e) {}
+    }
+  }
+
+  /* ---------- 本番を開いたら、はじめに「音を出しますか？」と聞く（電車の中などで、いきなり鳴らないように） ---------- */
+  let soundAsked = null;
+  const soundReady = new Promise(res => { soundAsked = res; });
+  (() => {
+    const pick = on => {
+      soundOn = on;
+      $('sound').textContent = soundOn ? '🔊 音あり' : '🔇 音なし';
+      $('sndAsk').hidden = true;
+      unlockSound();
+      soundAsked();
+    };
+    $('sndYes').onclick = () => pick(true);
+    $('sndNo').onclick = () => pick(false);
+    $('sndAsk').hidden = false;
+  })();
+
+  /* ---------- スマホを縦にしているときは、横向きをすすめる（「このまま縦で見る」も選べる） ---------- */
+  (() => {
+    let stay = false;
+    try { stay = sessionStorage.getItem('rotStay') === '1'; } catch (e) {}
+    if (!stay) document.body.classList.add('rotAsk');
+    $('rotStay').onclick = () => {
+      document.body.classList.remove('rotAsk');
+      try { sessionStorage.setItem('rotStay', '1'); } catch (e) {}
+    };
+  })();
 
   /* ---------- 紙吹雪 ---------- */
   function confetti() {
@@ -1325,9 +1428,11 @@
         const t = document.createElement('div');
         t.innerHTML = '🎬 演出のお試し中<div style="font-size:.7em;line-height:1.6;margin-top:6px"><span style="display:inline-block">②か③で「席替え完了！」のあとに、</span><span style="display:inline-block">大どんでん返しが必ず出ます</span><br><span style="display:inline-block;font-size:.85em">（結果は保存されません）</span></div>';
         t.style.cssText = 'position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:90;background:#fff6ea;border:3px solid #ff9f43;border-radius:16px;padding:18px 30px;font-size:30px;font-weight:bold;color:#8a4b00;text-align:center;pointer-events:none;box-shadow:0 8px 30px rgba(0,0,0,.25);transition:opacity .6s';
-        document.body.appendChild(t);
-        setTimeout(() => { t.style.opacity = '0'; }, 4000);
-        setTimeout(() => t.remove(), 4700);
+        soundReady.then(() => {
+          document.body.appendChild(t);
+          setTimeout(() => { t.style.opacity = '0'; }, 4000);
+          setTimeout(() => t.remove(), 4700);
+        });
       }
     });
   } catch (e) {}
@@ -2991,8 +3096,8 @@
     const big = { 大: 1.3, 中: 1, 小: 0.78 }[opt.size] || 1;   // 文字の大きさ（中＝枠に合わせた自動）
     const foot = 34;                                 // 教卓・タイトルの分（mm）
     const cu = [], ru = [];
-    for (let c = 1; c <= o.cols; c++) cu.push(usedC.has(c) ? 1 : 0.3); // 通路は細く
-    for (let r = 1; r <= o.rows; r++) ru.push(usedR.has(r) ? 1 : 0.3);
+    for (let c = 1; c <= o.cols; c++) cu.push(usedC.has(c) ? 1 : 0.12); // 通路は細く
+    for (let r = 1; r <= o.rows; r++) ru.push(usedR.has(r) ? 1 : 0.12);
     if (o.flip) { cu.reverse(); ru.reverse(); }
     const unitW = W / cu.reduce((a, b) => a + b, 0);
     const unitH = Math.min(46, (H - foot) / ru.reduce((a, b) => a + b, 0));
@@ -3110,11 +3215,12 @@
           $('ordBack').style.display = '';
           say('出席番号順（' + (b.dataset.right === '1' ? '右前から' : '左前から') + '）の座席です。印刷できます。');
         })
-        .withFailureHandler(() => {
+        .withFailureHandler(e => {
           waitBox('');
           busy = false;
           $('start').disabled = false;
-          say('並べられませんでした。「準備・設定」で確認してください。');
+          const m = String((e && e.message) || e || '');
+          say(m.indexOf('PUBLIC:') >= 0 ? m.slice(m.indexOf('PUBLIC:') + 7) : '並べられませんでした。「準備・設定」で確認してください。');
         })
         .bOrder(info.classId, b.dataset.right === '1', false);
     };
