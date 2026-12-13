@@ -19,7 +19,7 @@ const DATA_SHEET = 'データ（さわらないでください）';
 const HISTORY_SHEET = '席替えの記録';
 const MAX_TRY = 5000;          // 条件を満たす並びを探す回数
 const TRY_MS = 8000;           // 探す時間の上限（ミリ秒）
-// はなす組の「はなし方」：1〜4＝まわり○マスに入れない（1はとなり）
+// 離すペアの「離し方」：1〜4＝まわり○マスに入れない（1はとなり）
 //   9＝すみとすみ（ななめ向かいにいちばん離す）、10＝左端と右端（左右にいちばん離す）、11＝一番前と一番後ろ（前後にいちばん離す）
 const FAR = 9, FAR_LR = 10, FAR_FB = 11;
 const isFar_ = lv => lv === FAR || lv === FAR_LR || lv === FAR_FB;
@@ -1276,7 +1276,7 @@ function tryAssign_(rules, seats, cfg, pairs, last, useLast, buddies, mates) {
     if (idx === -1) return null;
     result[u.id] = free.splice(idx, 1)[0];
   }
-  // はなす組の条件を満たすまで、2人ずつ席を入れかえて直していく
+  // 離すペアの条件を満たすまで、2人ずつ席を入れかえて直していく
   const rule = {};
   rules.forEach(u => (rule[u.id] = u));
   const movable = order.map(u => u.id);
@@ -1378,7 +1378,7 @@ function fits_(u, seat) {
   return seat.r >= u.minR && seat.r <= u.maxR && seat.c >= (u.minC || 1) && seat.c <= (u.maxC || LAYOUT_MAX);
 }
 
-// その組の2人が、決めた「はなし方」を守れていないか
+// その組の2人が、決めた「離し方」を守れていないか
 function pairBad_(p, a, b, diagonal) {
   const level = p[2] || 1;
   const near = Math.max(Math.abs(a.r - b.r), Math.abs(a.c - b.c));   // まわり○マス（ななめもふくむ）

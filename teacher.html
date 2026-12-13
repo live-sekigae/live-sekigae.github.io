@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#13c2a3">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.46">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.46">
+<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.47">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.47">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ライブ席替え">
@@ -186,6 +186,8 @@
   .gut.v span { top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 3px 5px; }
   .gut:hover::before { opacity: 1; border-color: #c2410c; }
   .gut:hover span { background: #c2410c; transform: translate(-50%, -50%) scale(1.15); }
+  .zoom-row { display: flex; align-items: center; gap: 8px; margin: 0 0 6px 30px; }
+  .zoom-note { font-size: 13px; color: #555; }
   .aisle-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 6px 30px; padding: 8px 12px; border-radius: 10px;
                background: #fff4e6; border: 2px solid #f59f00; font-size: 14px; font-weight: bold; color: #8a4b00; }
   button.aisle-on { background: #e8590c !important; color: #fff !important; border-color: #e8590c !important; }
@@ -274,8 +276,8 @@
     </div>
   </div>
 
-<script src="shim.js?v=v1.46"></script>
-<script src="core.js?v=v1.46"></script>
+<script src="shim.js?v=v1.47"></script>
+<script src="core.js?v=v1.47"></script>
 <script>
   /* ============================================================
    * 準備
@@ -432,7 +434,7 @@
    * タブ
    * ========================================================== */
   document.querySelectorAll('#tabs button').forEach(b => {
-    b.onclick = () => { tab = b.dataset.tab; picking = null; adjustOpen = false; aisleMode = null; draw(); };  // タブを移ったら「席の調整」は隠す
+    b.onclick = () => { tab = b.dataset.tab; picking = null; adjustOpen = false; aisleMode = null; roomZoom = false; draw(); };  // タブを移ったら「席の調整」は隠す
   });
 
   function draw() {
@@ -827,7 +829,7 @@
       if (inputs.length) inputs[inputs.length - 1].focus();
     };
     if ($('delAll')) $('delAll').onclick = async () => {
-      if (!await ask('名簿の ' + cls.students.length + '人を、ぜんぶ消します。\n席の調整の設定（はなす組など）も消えます。よろしいですか？')) return;
+      if (!await ask('名簿の ' + cls.students.length + '人を、ぜんぶ消します。\n席の調整の設定（離すペアなど）も消えます。よろしいですか？')) return;
       cls.students = [];
       cls.apart = [];
       cls.buddy = [];
@@ -861,7 +863,7 @@
                      (rep ? 'このクラスの名簿にします。' + (cls.sample ? '\n今入っている見本の名前は消えます。' : '') : '今の名簿の下に足します。') +
                      '\nよろしいですか？')) return;
       addStudents(list, rep);
-      ask(list.length + '人を足しました。組は、右の名簿の「組」の欄で直せます。\n席の調整（前の方の席・左右の列）は、いっしょに写しました。はなす組・ペアと、席の固定は写していません。');
+      ask(list.length + '人を足しました。組は、右の名簿の「組」の欄で直せます。\n席の調整（前の方の席・左右の列）は、いっしょに写しました。離すペア・ペアと、席の固定は写していません。');
     };
     $('sortNo').onclick = () => {
       cls.students.sort((a, b) => String(a.kumi || '').localeCompare(String(b.kumi || ''), 'ja', { numeric: true }) ||
@@ -900,7 +902,9 @@
            '<div class="desk" style="width:' + (w * (cellW + gap) - gap) + 'px">教　卓</div></div>';
   }
 
-  let aisleMode = null;   // 通路を入れる途中：'pick'＝縦か横かを選ぶ、'r'＝横の通路、'c'＝縦の通路
+  let aisleMode = null;
+  let roomFitW = 0;
+  let roomZoom = false;   // 「🔍 大きく表示」中か       // 右の欄（机の図）の幅。図をこれに収まる大きさにする   // 通路を入れる途中：'pick'＝縦か横かを選ぶ、'r'＝横の通路、'c'＝縦の通路
   function drawRoom() {
     roomId = cls.roomId;   // 教室は「1クラスに1つ」。上で選んだクラスの教室を、そのまま出す
     if (!rooms[roomId]) roomId = Object.keys(rooms)[0];
@@ -911,6 +915,27 @@
     // 「席の調整」を開いているときだけ、席を固定した生徒の名前をこの図に出す（閉じているときは出さない）
     const fixed = {};
     if (adjustOpen) cls.students.forEach(s => { if (s.fixR && s.fixC) fixed[keyOf(s.fixR, s.fixC)] = s; });
+    // 右の図のマスの大きさ：ふだんは、右の欄の幅と画面の高さに収まるいちばん大きな大きさ（26〜100px。横にスクロールしない）。
+    // 「🔍 大きく表示」のときと、席の固定で席を選んでいる間は、名前が読める大きさ（80px以上。横にスクロールして見る）
+    const gp = 6;
+    const zm = parseFloat(document.documentElement.style.zoom) || 1;
+    const topH = ($('topFix') ? $('topFix').offsetHeight : 120);
+    const availW = (roomFitW || 700) - 30 - 4;
+    const availH = Math.max(300, window.innerHeight / zm - topH - 150);
+    const cwW = Math.floor((availW + gp) / r.cols - gp);
+    const cwH = Math.floor(((availH - 24 + gp) / r.rows - gp) / 0.66);
+    const fitCw = Math.max(26, Math.min(100, cwW, cwH));
+    const bigView = roomZoom || !!picking;
+    const cw = bigView ? Math.max(84, fitCw) : fitCw;
+    const ch = Math.round(cw * 0.66);
+    const canZoom = fitCw < 84;          // もともと大きく出ているときは、ボタンを出さない
+    // 机が小さいときは、苗字だけ（同じ苗字の人がいればフルネーム）
+    const shortName = s => {
+      if (cw >= 70) return s.name;
+      const sur = String(s.name || '').trim().split(/[\s　]+/)[0];
+      const same = cls.students.filter(x => x.id !== s.id && String(x.name || '').trim().split(/[\s　]+/)[0] === sur).length;
+      return same ? s.name : sur;
+    };
     let cells = '';
     // 机のない行・列（通路）
     const usedR = new Set(r.desks.map(k => Number(k.split('-')[0]))), usedC = new Set(r.desks.map(k => Number(k.split('-')[1])));
@@ -919,12 +944,9 @@
         const k = keyOf(i, j), s = fixed[k];
         const aisle = r.desks.length && (!usedR.has(i) || !usedC.has(j));
         cells += '<div class="cell' + (desks.has(k) ? ' d' : '') + (aisle ? ' aisle' : '') + (s ? ' fix' : '') + (picking && desks.has(k) ? ' pick' : '') +
-          '" data-k="' + k + '">' + (s ? esc(noL(s)) + '<br>' + esc(s.name) : '') + '</div>';
+          '" data-k="' + k + '"' + (s ? ' title="' + esc(noL(s) + '　' + s.name) + '"' : '') + '>' + (s ? esc(noL(s)) + '<br>' + esc(shortName(s)) : '') + '</div>';
       }
     }
-    // 右の図のマスの大きさ（列が少ないときは大きく。64〜100px）
-    const cw = Math.max(44, Math.min(100, Math.floor(720 / r.cols) - 6));
-    const ch = Math.round(cw * 0.66), gp = 6;
     // 行と行・列と列の間の細い帯（押すと通路を入れる）と、通路の行・列の「✕」
     let guts = '';
     if (picking) aisleMode = null;
@@ -943,7 +965,7 @@
       }
     }
     $('main').innerHTML = `
-     <style>#roomGrid .cell { width: ${cw}px; height: ${ch}px; font-size: ${cw > 80 ? 14 : 12}px; }</style>
+     <style>#roomGrid .cell { width: ${cw}px; height: ${ch}px; font-size: ${cw > 80 ? 14 : cw > 56 ? 12 : cw > 40 ? 10 : 8}px; line-height: 1.15; overflow: hidden; }</style>
      <div class="st-grid rm-grid">
       <div class="st-col">
       <div class="st-card">
@@ -987,6 +1009,11 @@
       </div>
 
       <div class="rm-right">
+      ${canZoom || bigView ? `<div class="zoom-row">
+        ${picking ? '<span class="zoom-note">🔍 席を選ぶ間は、大きく表示しています</span>'
+          : `<button class="small${roomZoom ? ' aisle-on' : ''}" id="zoomBtn">${roomZoom ? '🗺 全体を表示' : '🔍 大きく表示'}</button>
+             <span class="zoom-note">${roomZoom ? '横にスクロールして見られます' : '名前が小さくて読みにくいときに'}</span>`}
+      </div>` : ''}
       <div class="roomwrap">
         <div style="padding-left:30px">${deskBar(r.deskPos, r.cols, cw, 6)}</div>
         ${picking ? '<div class="warn">「' + esc((cls.students.find(x => x.id === picking) || {}).name || '') + '」さんを座らせる席を、この図でクリックしてください。　<button class="small" id="cancelPick2">やめる</button></div>' : ''}
@@ -1070,6 +1097,10 @@
       if (painting !== null) { painting = null; saveRoom(roomId); drawRoom(); }
     };
     if ($('cancelPick2')) $('cancelPick2').onclick = () => { picking = null; drawRoom(); };
+    if ($('zoomBtn')) $('zoomBtn').onclick = () => { roomZoom = !roomZoom; drawRoom(); };
+    // 右の欄の幅を測って、前と変わっていたら、その幅に合わせて描きなおす
+    const rr = document.querySelector('.rm-right');
+    if (rr && Math.abs(rr.clientWidth - roomFitW) > 4) { roomFitW = rr.clientWidth; drawRoom(); return; }
     // 通路を入れる・消す（ずれた席の固定・希望なども、本体でいっしょにずらす）
     const aisle = async (ax, at, add) => {
       try {
@@ -1098,7 +1129,7 @@
    * ========================================================== */
   function curRoom() { return rooms[cls.roomId]; }
 
-  // はなす組の「はなし方」の選択肢
+  // 離すペアの「離し方」の選択肢
   function apOpts(v) {
     return [[1, 'となりにしない（まわり1マス）'], [2, 'まわり2マスに入れない'], [3, 'まわり3マスに入れない'],
       [4, 'まわり4マスに入れない'], [10, '左端と右端（左右にいちばん離す）'],
@@ -1165,7 +1196,7 @@
           </tr>`).join('')}
       </table>
 
-      <h2>はなす組</h2>
+      <h2>離すペア</h2>
       <div class="row">
         <select id="apA">${studentOpts}</select> と <select id="apB">${studentOpts}</select> を
         <select id="apLv">${apOpts(1)}</select>
@@ -1217,7 +1248,7 @@
         ask('この2人は「ペアワークの相手」に入っています。先にそちらから消してください。'); return;
       }
       const same = cls.apart.find(p => (p[0] === a && p[1] === b) || (p[0] === b && p[1] === a));
-      if (same) same[2] = lv;   // もう入っている組は、はなし方だけ変える
+      if (same) same[2] = lv;   // もう入っている組は、離し方だけ変える
       else cls.apart.push([a, b, lv]);
       saveClass(); redrawAdj();
     };
@@ -1231,7 +1262,7 @@
       const a = $('bdA').value, b = $('bdB').value;
       if (!a || !b || a === b) { ask('ちがう2人を選んでください。'); return; }
       if (cls.apart.some(p => (p[0] === a && p[1] === b) || (p[0] === b && p[1] === a))) {
-        ask('この2人は「はなす組」に入っています。先に「はなす組」から消してください。'); return;
+        ask('この2人は「離すペア」に入っています。先に「離すペア」から消してください。'); return;
       }
       const row = cls.buddy.find(x => x.id === a);
       if (row) { if (row.with.indexOf(b) < 0) row.with.push(b); }   // 同じ人の行に「か」で足す
@@ -1795,6 +1826,11 @@
   }
   fitZoom();
   window.addEventListener('resize', fitZoom);
+  let roomResizeT = 0;
+  window.addEventListener('resize', () => {
+    clearTimeout(roomResizeT);
+    roomResizeT = setTimeout(() => { if (tab === 'room' && document.querySelector('.rm-right') && !document.querySelector('.cell.painting')) { roomFitW = 0; drawRoom(); } }, 250);
+  });
 
   /* ============================================================
    * 最初の読み込み
@@ -1855,7 +1891,7 @@
     }
   } catch (e) {}
 </script>
-<script src="data.js?v=v1.46"></script>
-<script src="license.js?v=v1.46"></script>
+<script src="data.js?v=v1.47"></script>
+<script src="license.js?v=v1.47"></script>
 </body>
 </html>
