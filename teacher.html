@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#13c2a3">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.44">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.44">
+<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.45">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.45">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ライブ席替え">
@@ -81,6 +81,8 @@
   .rs-sub { font-size: 14px; color: #555; margin: 12px 0 6px; }
   .rs-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .rs-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .rs-4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 5px; }
+  .rs-4 .rs-btn { padding-left: 2px; padding-right: 2px; }
   .rs-btn { padding: 12px 6px; font-size: 15px; background: #fff; border: 2px solid #c9d3e3; border-radius: 10px; font-weight: bold; }
   .rs-btn.small { padding: 8px 4px; font-size: 14px; white-space: nowrap; }
   .rs-btn.on { background: #2f6fd6; border-color: #2f6fd6; color: #fff; }
@@ -139,7 +141,13 @@
   td, th { padding: 4px 6px; border-bottom: 1px solid #eee; text-align: left; }
   th { font-size: 14px; color: #555; }
   .ro-list table { table-layout: fixed; }
+  .ro-list col.c-kumi { width: 56px; }
+  .ro-list col.c-roma { width: 17%; }
+  .ro-list td input.rm::placeholder { color: #aab3c2; }
   .ro-list col.c-no { width: 64px; }
+  .ro-list td input.kumi { padding-left: 6px; padding-right: 4px; }
+  .mg-list { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0; }
+  .mg-item { font-size: 15px; cursor: pointer; }
   .ro-list col.c-sx { width: 74px; }
   .ro-list col.c-del { width: 62px; }
   .ro-list td input, .ro-list td select { width: 100%; box-sizing: border-box; min-width: 0; }
@@ -247,8 +255,8 @@
     </div>
   </div>
 
-<script src="shim.js?v=v1.44"></script>
-<script src="core.js?v=v1.44"></script>
+<script src="shim.js?v=v1.45"></script>
+<script src="core.js?v=v1.45"></script>
 <script>
   /* ============================================================
    * 準備
@@ -427,8 +435,12 @@
         const m = parts[0].normalize('NFKC').match(/^(\d+)[\s.．、]+(.+)$/);
         if (m) parts = [m[1], parts[0].slice(parts[0].length - m[2].length)];
       }
-      if (/^(番号|出席番号|no\.?|氏名|名前)$/i.test(parts[0])) return;   // 見出しの行はとばす
-      const x = { no: '', name: '', kana: '', sex: '' };
+      if (/^(組|クラス|番号|出席番号|no\.?|氏名|名前)$/i.test(parts[0])) return;   // 見出しの行はとばす
+      const x = { kumi: '', no: '', name: '', kana: '', roma: '', sex: '' };
+      // 「組・番号・氏名」の順のとき（例：A　12　佐藤 陽菜）。組は短い文字（A・1・1組 など）
+      if (parts.length >= 3 && /^\d+$/.test(parts[1].normalize('NFKC')) && /^\S{1,6}$/.test(parts[0]) && !/^[ぁ-んァ-ヶー]+$/.test(parts[0]))
+        x.kumi = parts.shift().normalize('NFKC').replace(/組$/, '');
+      else if (parts.length >= 2 && /組$/.test(parts[0]) && parts[0].length <= 6) x.kumi = parts.shift().normalize('NFKC').replace(/組$/, '');
       if (parts.length >= 2 && /^\d+$/.test(parts[0].normalize('NFKC'))) x.no = parts.shift().normalize('NFKC');
       x.name = parts.shift() || '';
       // 残りの列から、ふりがな（ひらがな・カタカナ）と性別（男・女・M・F）を見つける
@@ -437,6 +449,7 @@
         if (/^(男|男子|M|m)$/.test(n)) x.sex = 'M';
         else if (/^(女|女子|F|f)$/.test(n)) x.sex = 'F';
         else if (/^[ぁ-んァ-ヶー\s　]+$/.test(v) && !x.kana) x.kana = v;
+        else if (/^[A-Za-z][A-Za-z .'\-]+$/.test(n) && !x.roma) x.roma = n.replace(/\s+/g, ' ');
       });
       if (x.name) out.push(x);
     });
@@ -483,14 +496,17 @@
       const str = (ref, v, bold) => `<c r="${ref}" t="inlineStr"${bold ? ' s="1"' : ''}><is><t>${x(v)}</t></is></c>`;
       const notes = ['書き方',
         '・氏名は、苗字と名前の間にスペースを入れてください（例：佐藤 陽菜）',
-        '・ふりがな・性別はなくても大丈夫です。性別は「男」か「女」を選びます',
+        '・ふりがなも、苗字と名前の間にスペースを入れると「苗字だけ」の印刷で使えます',
+        '・組・ふりがな・性別はなくても大丈夫です。性別は「男」か「女」を選びます',
+        '・組は、いくつかの組がいっしょの授業（選択授業・合同授業）のときに入れます（例：A、1）',
+        '・ローマ字は、ふつうは空けたままで大丈夫です（ふりがなから自動で作ります）。自動の書き方とちがう人だけ入れます（例：Takeuchi Ryoma）',
         '・人数が多いときは、下に行を足してください。使わない行は空けたままで大丈夫です',
         '・保存したら、このファイルを「ライブ席替え」の名簿の枠にドラッグして入れます'];
       let rows = '';
       for (let r = 1; r <= 41; r++) {
-        let cells = r === 1 ? ['番号', '氏名', 'ふりがな', '性別'].map((v, i) => str('ABCD'[i] + 1, v, true)).join('')
-          : `<c r="A${r}"><v>${r - 1}</v></c>`;
-        if (notes[r - 1]) cells += str('F' + r, notes[r - 1], r === 1);
+        let cells = r === 1 ? ['組', '番号', '氏名', 'ふりがな', '性別', 'ローマ字'].map((v, i) => str('ABCDEF'[i] + 1, v, true)).join('')
+          : `<c r="B${r}"><v>${r - 1}</v></c>`;
+        if (notes[r - 1]) cells += str('H' + r, notes[r - 1], r === 1);
         rows += `<row r="${r}">${cells}</row>`;
       }
       const font = '<sz val="11"/><name val="游ゴシック"/><family val="3"/><charset val="128"/>';
@@ -500,7 +516,7 @@
         ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${M}" xmlns:r="${R}"><sheets><sheet name="名簿" sheetId="1" r:id="rId1"/></sheets></workbook>`],
         ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${P}"><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
         ['xl/styles.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${M}"><fonts count="2"><font>${font}</font><font><b/>${font}</font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFE8A3"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="標準" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
-        ['xl/worksheets/sheet1.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="${M}" xmlns:r="${R}"><sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="B2" sqref="B2"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18.75"/><cols><col min="1" max="1" width="7" customWidth="1"/><col min="2" max="3" width="22" customWidth="1"/><col min="4" max="4" width="8" customWidth="1"/><col min="5" max="5" width="3" customWidth="1"/><col min="6" max="6" width="72" customWidth="1"/></cols><sheetData>${rows}</sheetData><dataValidations count="1"><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="D2:D200"><formula1>"男,女"</formula1></dataValidation></dataValidations></worksheet>`],
+        ['xl/worksheets/sheet1.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="${M}" xmlns:r="${R}"><sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="C2" sqref="C2"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18.75"/><cols><col min="1" max="2" width="7" customWidth="1"/><col min="3" max="4" width="22" customWidth="1"/><col min="5" max="5" width="8" customWidth="1"/><col min="6" max="6" width="20" customWidth="1"/><col min="7" max="7" width="3" customWidth="1"/><col min="8" max="8" width="72" customWidth="1"/></cols><sheetData>${rows}</sheetData><dataValidations count="1"><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="E2:E200"><formula1>"男,女"</formula1></dataValidation></dataValidations></worksheet>`],
       ]);
     }
 
@@ -588,13 +604,20 @@
       let pick = r => r;
       if (hi >= 0) {
         const h = rows[hi], f = test => h.findIndex(test);
-        const ci = [f(v => /番号|^no\.?$/i.test(v)), f(v => NAME.test(v) && !KANA.test(v)), f(v => KANA.test(v)), f(v => /性別|男女/.test(v))];
+        const ci = [f(v => /番号|^no\.?$/i.test(v)), f(v => NAME.test(v) && !KANA.test(v)), f(v => KANA.test(v)), f(v => /性別|男女/.test(v)), f(v => /ローマ字|ﾛｰﾏ字|romaji/i.test(v))];
+        const ki = f(v => /^(組|クラス|学級)$/.test(v));   // 組の列（なくてもよい）
         rows = rows.slice(hi + 1);
-        pick = r => ci.map(i => i >= 0 ? (r[i] || '') : '');
+        // 組があるときは「組・番号・…」の順にする。組が空の行は、組なしで読む
+        pick = r => {
+          const a = ci.map(i => i >= 0 ? (r[i] || '') : '');
+          const k = ki >= 0 ? String(r[ki] || '').trim() : '';
+          if (k && !a[0]) a[0] = '0';   // 番号がないときも、組と名前を取りちがえないように
+          return k ? [/組$/.test(k) ? k : k + '組'].concat(a) : a;
+        };
       }
       return rows.map(pick)
         .map(r => r.map(v => String(v).replace(/\s*[\t\r\n,]+\s*/g, ' ').trim()))
-        .filter(r => hi >= 0 ? r[1] : r.some(v => v && !/^\d+$/.test(v.normalize('NFKC'))))
+        .filter(r => hi >= 0 ? r[r.length - 4] : r.some(v => v && !/^\d+$/.test(v.normalize('NFKC'))))
         .map(r => r.join('\t')).join('\n');
     }
 
@@ -629,6 +652,18 @@
     if (e.dataTransfer && Array.from(e.dataTransfer.types || []).indexOf('Files') >= 0) e.preventDefault();
   }));
 
+  // 組が2つ以上ある名簿では、番号に組をつけて出す（例：A-12）
+  // 自動のローマ字（名簿の「ローマ字」の欄に、うすい字で見せる）
+  function autoRoma(s) {
+    const sp = v => String(v || '').trim().split(/[\s　]+/).filter(Boolean);
+    return romaOf(sp(s.kana), sp(s.name), 'all');
+  }
+  function noL(s) {
+    const multi = new Set(cls.students.map(x => String(x.kumi || '').trim().replace(/組$/, ''))).size > 1;
+    const k = String(s.kumi || '').trim().replace(/組$/, '');
+    return multi && k ? k + '-' + s.no : s.no;
+  }
+
   function addStudents(list, replace) {
     if (replace) {
       cls.students = [];
@@ -638,7 +673,9 @@
     }
     let max = Math.max(0, ...cls.students.map(s => Number(s.no) || 0));
     list.forEach(x => {
-      cls.students.push({ id: uid(), no: x.no || String(++max), name: x.name, kana: x.kana || '', sex: x.sex || '', front: 0, fixR: 0, fixC: 0 });
+      if (x.no === '0') x.no = '';
+      cls.students.push({ id: uid(), kumi: x.kumi || '', no: x.no || String(++max), name: x.name, kana: x.kana || '', roma: x.roma || '', sex: x.sex || '',
+                          front: x.front || 0, side: x.side || 0, fixR: 0, fixC: 0 });
       if (x.no) max = Math.max(max, Number(x.no) || 0);
     });
     saveClass();
@@ -663,21 +700,31 @@
       <h2>名簿をまとめて入れる</h2>
       <div class="hint"><b class="lead">Excelのファイルで入れる</b></div>
       <ol class="xl-steps">
-        <li><button class="small" id="xlTpl">📥 見本のExcelをダウンロード</button> して、番号・氏名・ふりがな・性別を打ちこんで保存する</li>
+        <li><button class="small" id="xlTpl">📥 見本のExcelをダウンロード</button> して、（組）・番号・氏名・ふりがな・性別を打ちこんで保存する</li>
         <li>保存したファイルを、この枠の中にドラッグして入れる（または <button class="small" id="xlPick">📂 ファイルを選ぶ</button>）</li>
         <li>下の欄に読みこまれた中身を確かめて、「この内容で名簿を作る」を押す</li>
       </ol>
       <input type="file" id="xlFile" accept=".xlsx,.csv,.txt" hidden>
       <div class="hint"><b class="lead">コピーして貼り付ける</b><br>
-      Excelなどから「番号」「氏名」「ふりがな」「性別（男・女 または M・F）」の列をコピーして、ここに貼り付けてください。<br>
+      Excelなどから「番号」「氏名」「ふりがな」「性別（男・女 または M・F）」の列をコピーして、ここに貼り付けてください。合同の授業のときは、いちばん左に「組」の列をつけます。<br>
       ふりがなと性別はなくても大丈夫です（印刷した座席表に出るだけです）。氏名だけでも大丈夫です（番号は自動でつきます）。<br>
-      苗字と名前の間にスペースを入れておくと、「本番」で「苗字だけ」の表示が使えます。</div>
+      苗字と名前の間にスペースを入れておくと、「本番」で「苗字だけ」の表示が使えます。<br>
+      右の名簿の「ローマ字」は、ふりがなから自動で作ります（うすい字）。書き方がちがう人だけ、入れて直してください。</div>
       <textarea id="paste" placeholder="例）&#10;1	佐藤 陽菜	さとう ひな	女&#10;2	鈴木 蓮	すずき れん	男&#10;3	高橋 結衣	たかはし ゆい	女"></textarea>
       <div class="row">
         <button class="primary" id="pReplace">この内容で名簿を作る（今の名簿と入れかえ）</button>
         <button id="pAppend">今の名簿の下に追加する</button>
       </div>
       </div>
+
+      ${classes.length > 1 ? `<div class="st-card">
+      <h2>ほかのクラスの名簿を足す（合同の授業）</h2>
+      <div class="hint">選択授業や合同の授業のときに使います。選んだクラスの生徒を、組と番号ごと、この名簿の下に足します（足したあとで、ほかのクラスの名簿を直しても、こちらは変わりません）。<br>
+      先に「＋ クラスを追加」で、合同の授業用のクラス（例：1年 合同）を作ってから使ってください。</div>
+      <div class="mg-list">${classes.filter(c => c.id !== clsId).map(c =>
+        '<label class="mg-item"><input type="checkbox" class="mgc" value="' + esc(c.id) + '"> ' + esc(c.name) + '</label>').join('')}</div>
+      <div class="row"><button id="mgAdd">選んだクラスの名簿を足す</button></div>
+      </div>` : ''}
 
       <div class="st-card">
       <h2 style="border-color:#e53935">このクラスを消す</h2>
@@ -690,17 +737,19 @@
       <h2>今の名簿（${n}人）</h2>
       <div class="row">
         <button id="addOne">＋ 1人追加</button>
-        <button id="sortNo">番号順に並べる</button>
+        <button id="sortNo">${cls.students.some(s => s.kumi) ? '組・番号順に並べる' : '番号順に並べる'}</button>
         ${n ? '<button class="danger" id="delAll">🗑 名前をぜんぶ消す</button>' : ''}
       </div>
       <div class="ro-list"><table>
-        <colgroup><col class="c-no"><col><col><col class="c-sx"><col class="c-del"></colgroup>
-        <tr><th>番号</th><th>氏名</th><th>ふりがな</th><th>性別</th><th></th></tr>
+        <colgroup><col class="c-kumi"><col class="c-no"><col><col><col class="c-roma"><col class="c-sx"><col class="c-del"></colgroup>
+        <tr><th>組</th><th>番号</th><th>氏名</th><th>ふりがな</th><th title="空なら、ふりがなから自動で作ります（うすい字が自動の書き方）">ローマ字</th><th>性別</th><th></th></tr>
         ${cls.students.map(s => `
           <tr data-id="${s.id}">
+            <td><input type="text" class="kumi" value="${esc(s.kumi || '')}" maxlength="20"></td>
             <td><input type="text" class="no" value="${esc(s.no)}"></td>
             <td><input type="text" class="nm" value="${esc(s.name)}"></td>
             <td><input type="text" class="kn" value="${esc(s.kana || '')}"></td>
+            <td><input type="text" class="rm" value="${esc(s.roma || '')}" placeholder="${esc(autoRoma(s))}" maxlength="40"></td>
             <td><select class="sx">
               <option value=""${!s.sex ? ' selected' : ''}>－</option>
               <option value="M"${s.sex === 'M' ? ' selected' : ''}>男</option>
@@ -767,16 +816,48 @@
       saveClass();
       drawRoster();
     };
+    if ($('mgAdd')) $('mgAdd').onclick = async () => {
+      const ids = Array.from(document.querySelectorAll('input.mgc:checked')).map(x => x.value);
+      if (!ids.length) { ask('足したいクラスに、チェックを入れてください。'); return; }
+      const list = [];
+      const names = [];
+      try {
+        for (const id of ids) {
+          const oc = await call('tGetClass', id);
+          // 組が入っていない生徒は、クラスの名前から組を決める（「1年A組」→ A、「2年3組」→ 3。決められなければクラスの名前）
+          const nm = String(oc.name || '').normalize('NFKC');
+          const m = nm.match(/([A-Za-z0-9]+)組?$/);
+          const k = m ? m[1] : nm;
+          (oc.students || []).forEach(x => list.push({ kumi: x.kumi || k, no: x.no, name: x.name, kana: x.kana, roma: x.roma, sex: x.sex,
+                                                       front: x.front || 0, side: x.side || 0 }));
+          names.push('「' + oc.name + '」' + (oc.students || []).length + '人');
+        }
+      } catch (e) {
+        status('名簿を読めませんでした', true);
+        return;
+      }
+      if (!list.length) { ask('選んだクラスには、生徒がいませんでした。'); return; }
+      const rep = cls.sample || !cls.students.length;
+      if (!await ask(names.join('、') + '（合わせて ' + list.length + '人）を、' +
+                     (rep ? 'このクラスの名簿にします。' + (cls.sample ? '\n今入っている見本の名前は消えます。' : '') : '今の名簿の下に足します。') +
+                     '\nよろしいですか？')) return;
+      addStudents(list, rep);
+      ask(list.length + '人を足しました。組は、右の名簿の「組」の欄で直せます。\n席の調整（前の方の席・左右の列）は、いっしょに写しました。はなす組・ペアと、席の固定は写していません。');
+    };
     $('sortNo').onclick = () => {
-      cls.students.sort((a, b) => (Number(a.no) || 9999) - (Number(b.no) || 9999));
+      cls.students.sort((a, b) => String(a.kumi || '').localeCompare(String(b.kumi || ''), 'ja', { numeric: true }) ||
+        (Number(a.no) || 9999) - (Number(b.no) || 9999));
       saveClass();
       drawRoster();
     };
     document.querySelectorAll('tr[data-id]').forEach(tr => {
       const s = cls.students.find(x => x.id === tr.dataset.id);
+      tr.querySelector('.kumi').oninput = e => { s.kumi = e.target.value; saveClass(); };
       tr.querySelector('.no').oninput = e => { s.no = e.target.value; saveClass(); };
       tr.querySelector('.nm').oninput = e => { s.name = e.target.value; saveClass(); };
-      tr.querySelector('.kn').oninput = e => { s.kana = e.target.value; saveClass(); };
+      tr.querySelector('.kn').oninput = e => { s.kana = e.target.value; tr.querySelector('.rm').placeholder = autoRoma(s); saveClass(); };
+      tr.querySelector('.nm').addEventListener('input', () => { tr.querySelector('.rm').placeholder = autoRoma(s); });
+      tr.querySelector('.rm').oninput = e => { s.roma = e.target.value; saveClass(); };
       tr.querySelector('.sx').onchange = e => { s.sex = e.target.value; saveClass(); };
       tr.querySelector('.del').onclick = () => {
         cls.students = cls.students.filter(x => x !== s);
@@ -815,7 +896,7 @@
       for (let j = 1; j <= r.cols; j++) {
         const k = keyOf(i, j), s = fixed[k];
         cells += '<div class="cell' + (desks.has(k) ? ' d' : '') + (s ? ' fix' : '') + (picking && desks.has(k) ? ' pick' : '') +
-          '" data-k="' + k + '">' + (s ? esc(s.no) + '<br>' + esc(s.name) : '') + '</div>';
+          '" data-k="' + k + '">' + (s ? esc(noL(s)) + '<br>' + esc(s.name) : '') + '</div>';
       }
     }
     // 右の図のマスの大きさ（列が少ないときは大きく。64〜100px）
@@ -984,8 +1065,8 @@
         (i === 0 ? '左端の列' : '左から' + (i + 1) + '列目まで') + '</option>'))
       .concat(deskCols.map((_, i) => '<option value="' + -(i + 1) + '"' + (s.side === -(i + 1) ? ' selected' : '') + '>' +
         (i === 0 ? '右端の列' : '右から' + (i + 1) + '列目まで') + '</option>')).join('');
-    const nameOf = id => { const s = cls.students.find(x => x.id === id); return s ? s.no + ' ' + s.name : '？'; };
-    const studentOpts = cls.students.map(s => '<option value="' + s.id + '">' + esc(s.no + ' ' + s.name) + '</option>').join('');
+    const nameOf = id => { const s = cls.students.find(x => x.id === id); return s ? noL(s) + ' ' + s.name : '？'; };
+    const studentOpts = cls.students.map(s => '<option value="' + s.id + '">' + esc(noL(s) + ' ' + s.name) + '</option>').join('');
 
     secBox().innerHTML = `
       <div class="row"><button id="closeAdjust">🙈 閉じる</button>
@@ -999,7 +1080,7 @@
         <tr><th>番号</th><th>氏名</th><th>前の方の席</th><th>左右の列</th><th>席を固定</th></tr>
         ${cls.students.map(s => `
           <tr data-id="${s.id}">
-            <td>${esc(s.no)}</td><td>${esc(s.name)}</td>
+            <td>${esc(noL(s))}</td><td>${esc(s.name)}</td>
             <td><select class="front">${frontOpts(s)}</select></td>
             <td><select class="side">${sideOpts(s)}</select></td>
             <td>${s.fixR && s.fixC
@@ -1108,19 +1189,114 @@
   }
 
   /* ---------- 座席の図（結果） ---------- */
+  /* ---------- 印刷の名前・ふりがな（フルネーム／苗字だけ／名前だけ、ひらがな／カタカナ／ローマ字） ---------- */
+  const toHira = s => String(s || '').replace(/[ァ-ヶ]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+  const toKata = s => String(s || '').replace(/[ぁ-ゖ]/g, ch => String.fromCharCode(ch.charCodeAt(0) + 0x60));
+  // かな → ローマ字（ヘボン式。のばす音は書かない：さとう→Sato、ゆうと→Yuto。いのうえ→Inoue）
+  const ROMA = (() => {
+    const t = {};
+    const row = (ks, rs) => ks.split('').forEach((k, i) => (t[k] = rs[i]));
+    row('あいうえお', ['a', 'i', 'u', 'e', 'o']); row('かきくけこ', ['ka', 'ki', 'ku', 'ke', 'ko']);
+    row('さしすせそ', ['sa', 'shi', 'su', 'se', 'so']); row('たちつてと', ['ta', 'chi', 'tsu', 'te', 'to']);
+    row('なにぬねの', ['na', 'ni', 'nu', 'ne', 'no']); row('はひふへほ', ['ha', 'hi', 'fu', 'he', 'ho']);
+    row('まみむめも', ['ma', 'mi', 'mu', 'me', 'mo']); row('やゆよ', ['ya', 'yu', 'yo']);
+    row('らりるれろ', ['ra', 'ri', 'ru', 're', 'ro']); row('わゐゑをん', ['wa', 'i', 'e', 'o', 'n']);
+    row('がぎぐげご', ['ga', 'gi', 'gu', 'ge', 'go']); row('ざじずぜぞ', ['za', 'ji', 'zu', 'ze', 'zo']);
+    row('だぢづでど', ['da', 'ji', 'zu', 'de', 'do']); row('ばびぶべぼ', ['ba', 'bi', 'bu', 'be', 'bo']);
+    row('ぱぴぷぺぽ', ['pa', 'pi', 'pu', 'pe', 'po']); row('ぁぃぅぇぉゔ', ['a', 'i', 'u', 'e', 'o', 'vu']);
+    const yo = { き: 'ky', ぎ: 'gy', し: 'sh', じ: 'j', ち: 'ch', ぢ: 'j', に: 'ny', ひ: 'hy', び: 'by', ぴ: 'py', み: 'my', り: 'ry' };
+    // 「う」で始まる読みの漢字（竹内＝たけのうち の「う」は、のばす音ではないので残す）
+    const UK = { 内: 'うち', 上: 'うえ', 植: 'うえ', 浦: 'うら', 梅: 'うめ', 海: 'うみ', 宇: 'う', 鵜: 'う', 卯: 'う', 右: 'う',
+                 臼: 'うす', 碓: 'うす', 薄: 'うす', 歌: 'うた', 詩: 'うた', 牛: 'うし', 氏: 'うじ', 馬: 'うま', 浮: 'うき', 魚: 'うお' };
+    return function (kana, kanji) {
+      let s = toHira(kana).replace(/ー/g, '');
+      // 漢字に上の字があって、ふりがなにその読みがあれば、その「う」の前にしるし（\u0001）を入れて、のばす音としてあつかわない
+      Array.from(String(kanji || '')).forEach(k => {
+        const y = UK[k];
+        if (!y) return;
+        let i = s.indexOf(y);
+        while (i > 0 && s[i - 1] === '\u0001') i = s.indexOf(y, i + 1);
+        if (i > 0) s = s.slice(0, i) + '\u0001' + s.slice(i);
+      });
+      let out = '';
+      for (let i = 0; i < s.length; i++) {
+        const ch = s[i], nx = s[i + 1];
+        if (yo[ch] && /[ゃゅょ]/.test(nx || '')) {
+          const v = { ゃ: 'a', ゅ: 'u', ょ: 'o' }[nx];
+          out += yo[ch] + v; i++; continue;
+        }
+        if (ch === '\u0001') { out += ch; continue; }
+        if (ch === 'っ') {   // 小さい「っ」は、次の音の最初の文字を重ねる（ち→tchi）
+          const r = t[nx] || '';
+          out += r.indexOf('ch') === 0 ? 't' : r.charAt(0);
+          continue;
+        }
+        out += t[ch] != null ? t[ch] : ch;
+      }
+      // のばす音を書かない（ou・oo・uu → o・o・u）。ただし後ろに母音が続くとき（いのうえ）はそのまま
+      out = out.replace(/(o)u(?![aiueo])/g, '$1').replace(/oo(?![aiueo])/g, 'o').replace(/uu(?![aiueo])/g, 'u').replace(/\u0001/g, '');
+      return out ? out.charAt(0).toUpperCase() + out.slice(1) : '';
+    };
+  })();
+  // ふりがな（と漢字）からローマ字を作る。part：'all'＝フルネーム、0＝苗字、1＝名前
+  function romaOf(k, n, part) {
+    if (!k.length) return '';
+    const same = k.length === n.length;   // ふりがなと漢字が、同じところで分かれているか
+    const one = i => ROMA(k[i], same ? n[i] : n.join(''));
+    if (part === 'all') return k.map((x, i) => one(i)).join(' ');
+    if (k.length < 2) return '';
+    return part === 0 ? one(0) : k.slice(1).map((x, i) => one(i + 1)).join(' ');
+  }
+  // 印刷する名前とふりがなを、一人ずつ決める（同じ苗字・同じ名前の人がいるときは、フルネームにする）
+  function printNames(cells, opt) {
+    const split = s => String(s || '').trim().split(/[\s　]+/).filter(Boolean);
+    const ps = cells.map(x => {
+      const n = split(x.name), k = split(x.kana);
+      return { x: x, n: n, k: k, sei: n.length > 1 ? n[0] : '', mei: n.length > 1 ? n.slice(1).join('') : '' };
+    });
+    const count = {};
+    ps.forEach(p => { if (p.sei) { count['s' + p.sei] = (count['s' + p.sei] || 0) + 1; count['m' + p.mei] = (count['m' + p.mei] || 0) + 1; } });
+    const out = {};
+    ps.forEach(p => {
+      let part = 'all';   // all＝フルネーム、0＝苗字、1＝名前
+      if (opt.name === '苗字だけ' && p.sei && count['s' + p.sei] === 1) part = 0;
+      if (opt.name === '名前だけ' && p.sei && count['m' + p.mei] === 1) part = 1;
+      const name = part === 'all' ? p.n.join(' ') : part === 0 ? p.sei : p.mei;
+      // ふりがなも同じところだけ。ふりがなが苗字と名前に分かれていないときは、苗字だけ・名前だけでは出さない
+      let kana = part === 'all' ? p.k.join(' ') : p.k.length > 1 ? (part === 0 ? p.k[0] : p.k.slice(1).join('')) : '';
+      // ローマ字：名簿に手で入れてあればそれを使う。なければ、ふりがなと漢字から自動で作る
+      const hand = split(p.x.roma);
+      const roma = hand.length ? (part === 'all' || hand.length < 2 ? hand.join(' ') : part === 0 ? hand[0] : hand.slice(1).join(' '))
+        : romaOf(p.k, p.n, part);
+      if (opt.roma) { out[p.x.id] = { name: roma || name, kana: '' }; return; }
+      if (opt.kana === 'なし') kana = '';
+      else if (opt.kana === 'カタカナ') kana = toKata(kana);
+      else if (opt.kana === 'ローマ字') kana = roma;
+      else kana = toHira(kana);
+      out[p.x.id] = { name: name, kana: kana };
+    });
+    return out;
+  }
+  // 文字の幅（漢字・かな＝1、ローマ字などの半角＝0.6）
+  const textW = s => Array.from(String(s || '')).reduce((a, ch) => a + (/[\x20-\x7e]/.test(ch) ? 0.6 : 1), 0);
+
   /* ============================================================
-   * 🖨 座席表の印刷（A4・教卓の絵・番号・ふりがな・名前・性別）
+   * 🖨 座席表の印刷（A4・B4・A3／教卓の絵・番号・ふりがな・名前・性別）
    * ========================================================== */
+  const PAPER = { A4: [210, 297], B4: [257, 364], A3: [297, 420] };   // 紙の大きさ（mm：短い辺・長い辺）
   function printSeatHTML(o) {
-    // o = { rows, cols, desks:['行-列'…], deskPos, cells:[{r,c,no,name,kana,sex}], flip, title }
+    // o = { rows, cols, desks:['行-列'…], deskPos, cells:[{id,r,c,no,name,kana,sex}], flip, title, opt:{name,kana,roma,paper,size} }
+    const opt = Object.assign({ name: 'フルネーム', kana: 'ひらがな', roma: false, paper: 'A4', size: '中' }, o.opt || {});
     const esc2 = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch =>
       ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-    const zen = s => String(s || '').trim().replace(/\s+/g, '　');   // 苗字と名前の間を全角スペースに
+    const zen = s => String(s || '').trim().replace(/\s+/g, /[^\x20-\x7e]/.test(s || '') ? '　' : ' ');   // 苗字と名前の間を全角スペースに（ローマ字は半角）
     const usedC = new Set(o.desks.map(k => Number(k.split('-')[1])));
     const usedR = new Set(o.desks.map(k => Number(k.split('-')[0])));
     const landscape = o.cols >= 8 && o.cols > o.rows;
-    const W = landscape ? 275 : 188;                 // 印刷できる幅（mm）（線が切れないよう少し小さめ）
-    const H = landscape ? 190 : 277;                 // 印刷できる高さ（mm）
+    const pp = PAPER[opt.paper] || PAPER.A4;
+    const W = landscape ? pp[1] - 22 : pp[0] - 22;   // 印刷できる幅（mm）（線が切れないよう少し小さめ）
+    const H = landscape ? pp[0] - 20 : pp[1] - 20;   // 印刷できる高さ（mm）
+    const big = { 大: 1.3, 中: 1, 小: 0.78 }[opt.size] || 1;   // 文字の大きさ（中＝枠に合わせた自動）
     const foot = 34;                                 // 教卓・タイトルの分（mm）
     const cu = [], ru = [];
     for (let c = 1; c <= o.cols; c++) cu.push(usedC.has(c) ? 1 : 0.3); // 通路は細く
@@ -1132,7 +1308,9 @@
     const sexMark = o.sexMark || 'MF';
     const showSex = sexMark !== 'なし' && o.cells.some(x => x.sex);
     const sexText = s => sexMark === '男女' ? ({ M: '男', F: '女' }[s] || s || '') : (s || '');
-    const showKana = o.cells.some(x => x.kana);
+    const names = printNames(o.cells, opt);
+    const nameOf = x => names[x.id] || { name: x.name, kana: x.kana };
+    const showKana = o.cells.some(x => nameOf(x).kana);
     const sexW = showSex ? 4.5 : 0;
     const map = {};
     o.cells.forEach(x => (map[x.r + '-' + x.c] = x));
@@ -1148,11 +1326,14 @@
         if (!deskSet.has(k) || !x) { seats += '<div></div>'; continue; }
         const w = unitW - sexW - 3;
         const h = unitH;
-        const nm = zen(String(x.name || '').replace(/\(ｻﾝﾌﾟﾙ\)$/, '')), kn = zen(x.kana);   // 見本の印は印刷しない
-        const nameF = Math.min(h * 0.26, w / Math.max(nm.length, 5));   // 5文字までは同じ大きさ（長い名前だけ小さく）
-        const kanaF = Math.min(h * 0.11, w / Math.max(kn.length, 8));   // 8文字までは同じ大きさ
+        const p = nameOf(x);
+        const nm = zen(String(p.name || '').replace(/\(ｻﾝﾌﾟﾙ\)$/, '')), kn = zen(p.kana);   // 見本の印は印刷しない
+        // 枠に入るいちばん大きな文字（中）。「大」「小」は高さの上限を変える（はみ出さないよう幅の上限はそのまま）
+        const nameF = Math.min(h * (showKana ? 0.26 : 0.32) * big, w / Math.max(textW(nm), 5 / big));
+        const kanaF = Math.min(h * 0.11 * big, w / Math.max(textW(kn), 8 / big));
+        const noF = Math.min(h * 0.17, 7, unitW / Math.max(textW(x.no), 2) * 0.9);
         seats += '<div class="ps-seat">' +
-          '<div class="ps-no" style="font-size:' + Math.min(h * 0.17, 7) + 'mm">' + esc2(x.no) + '</div>' +
+          '<div class="ps-no" style="font-size:' + noF + 'mm">' + esc2(x.no) + '</div>' +
           '<div class="ps-body">' +
             (showSex ? '<div class="ps-sex">' + esc2(sexText(x.sex)) + '</div>' : '') +
             '<div class="ps-names">' +
@@ -1180,6 +1361,7 @@
       ';grid-template-rows:' + ru.map(u => (u * unitH).toFixed(2) + 'mm').join(' ') + '">' + seats + '</div>';
     return {
       landscape: landscape,
+      paper: PAPER[opt.paper] ? opt.paper : 'A4',
       html: '<div class="ps-page" style="width:' + W + 'mm">' + (o.flip ? grid + deskRow : deskRow + grid) + '</div>',
     };
   }
@@ -1188,9 +1370,10 @@
     const p = printSeatHTML(o);
     $('printArea').innerHTML = p.html;
     // 用紙の余白を0にすると、ブラウザが上下に入れる日付・URLが出なくなる（余白は #printArea の内側でとる）
-    $('pageStyle').textContent = '@page { size: A4 ' + (p.landscape ? 'landscape' : 'portrait') + '; margin: 0; }';
+    $('pageStyle').textContent = '@page { size: ' + p.paper + ' ' + (p.landscape ? 'landscape' : 'portrait') + '; margin: 0; }';
     setTimeout(() => window.print(), 150);
   }
+
 
   // 印刷の見出しを作る。head に入っている文字だけ使う（C=クラス名、D=日付、W=「席替え」または「出席番号順」）
   function makeHead(name, date, head, order) {
@@ -1400,6 +1583,12 @@
       : cls.result;
     const sexMark = cls.settings.sexMark || 'MF';
     const head = typeof cls.settings.printHead === 'string' ? cls.settings.printHead : 'CDW';
+    const po = {   // 印刷の名前・ふりがな・紙・文字の大きさ（「本番」から印刷するときも同じ）
+      name: cls.settings.printName || 'フルネーム', kana: cls.settings.printKana || 'ひらがな',
+      roma: cls.settings.printRoma === true, paper: cls.settings.printPaper || 'A4', size: cls.settings.printSize || '中',
+    };
+    const pbtn = (key, list, cur, cls2) => list.map(([v, l]) =>
+      '<button class="rs-btn small popt' + (cur === v ? ' on' : '') + '" data-k="' + key + '" data-v="' + v + '">' + l + '</button>').join('');
     const dKey = clsId + '|' + (res ? (res.order ? 'order' : res.time) : '');
     if (printDate.key !== dKey) printDate = { key: dKey, text: dateOf(res && !res.order ? res.time : '') };
     const pDate = printDate.text;
@@ -1421,6 +1610,17 @@
             <button class="rs-btn print pr" data-flip="0">生徒から見た図</button>
             <button class="rs-btn print pr" data-flip="1">教卓から見た図</button>
           </div>
+          <div class="rs-sub">名前</div>
+          <div class="rs-3">${pbtn('printName', [['フルネーム', 'フルネーム'], ['苗字だけ', '苗字だけ'], ['名前だけ', '名前だけ']], po.name)}</div>
+          <div class="rs-sub">名前の文字</div>
+          <div class="rs-2">${pbtn('printRoma', [['0', '漢字'], ['1', 'ローマ字だけ']], po.roma ? '1' : '0')}</div>
+          ${po.roma ? '' : `<div class="rs-sub">ふりがな</div>
+          <div class="rs-4">${pbtn('printKana', [['ひらがな', 'ひらがな'], ['カタカナ', 'カタカナ'], ['ローマ字', 'ローマ字'], ['なし', 'なし']], po.kana)}</div>`}
+          <div class="rs-sub">紙の大きさ</div>
+          <div class="rs-3">${pbtn('printPaper', [['A4', 'A4'], ['B4', 'B4'], ['A3', 'A3']], po.paper)}</div>
+          <div class="rs-sub">文字の大きさ</div>
+          <div class="rs-3">${pbtn('printSize', [['小', '小'], ['中', '中（自動）'], ['大', '大']], po.size)}</div>
+          <div class="rs-hint">苗字だけ・名前だけでも、同じ苗字（名前）の人がいるときはフルネームで出します。ローマ字は、ふりがなと漢字から自動で作ります（のばす音は書きません。例：さとう → Sato、たけのうち → Takenouchi）。書き方がちがう人は、名簿の「ローマ字」の欄で直せます。ふりがなが入っていない人は、漢字で出します。</div>
           <div class="rs-sub">性別の欄</div>
           <div class="rs-3">
             ${[['MF', 'M・F'], ['男女', '男・女'], ['なし', '出さない']].map(([v, l]) =>
@@ -1460,6 +1660,12 @@
     document.querySelectorAll('button[data-view]').forEach(b => {
       b.onclick = () => { resultFlip = b.dataset.view === '1'; drawResult(); };
     });
+    document.querySelectorAll('button.popt').forEach(b => {
+      b.onclick = () => {
+        cls.settings[b.dataset.k] = b.dataset.k === 'printRoma' ? b.dataset.v === '1' : b.dataset.v;
+        saveClass(); drawResult();
+      };
+    });
     document.querySelectorAll('button.sexm').forEach(b => {
       b.onclick = () => { cls.settings.sexMark = b.dataset.v; saveClass(); drawResult(); };
     });
@@ -1495,7 +1701,7 @@
     document.querySelectorAll('button.pr').forEach(b => {
       b.onclick = () => printSeats({
         rows: r.rows, cols: r.cols, desks: r.desks, deskPos: r.deskPos, sexMark: sexMark,
-        cells: res.cells, flip: b.dataset.flip === '1',
+        cells: res.cells, flip: b.dataset.flip === '1', opt: po,
         title: makeHead(cls.name, printDate.text, head, res.order),
       });
     });
@@ -1568,7 +1774,7 @@
     }
   } catch (e) {}
 </script>
-<script src="data.js?v=v1.44"></script>
-<script src="license.js?v=v1.44"></script>
+<script src="data.js?v=v1.45"></script>
+<script src="license.js?v=v1.45"></script>
 </body>
 </html>

@@ -428,7 +428,7 @@ function defaultClass_(name, roomId) {
   return {
     name: name,
     roomId: roomId || '',
-    students: [],          // { id, no, name, kana(ふりがな), sex('M'/'F'), front(こっそり前方：前から何行目まで), fixR, fixC(こっそり固定) }
+    students: [],          // { id, kumi(組。なくてもよい), no, name, kana(ふりがな), sex('M'/'F'), front(こっそり前方：前から何行目まで), fixR, fixC(こっそり固定) }
     apart: [],             // [[id, id], …] こっそり離す組
     buddy: [],             // [{ id, with: [id, …] }, …] こっそりペア（id の生徒のペアの相手を、with のだれかにする）
     prefs: {},             // みんなの希望 { id: {type:'前'|'後ろ'|'左'|'右'|'固定', r, c} }
@@ -483,14 +483,35 @@ const clampInt_ = (v, lo, hi, def) => {
   return isNaN(n) ? def : Math.min(Math.max(n, lo), hi);
 };
 
+const PRINT_KANA = ['ひらがな', 'カタカナ', 'ローマ字', 'なし'];
+const PRINT_PAPER = ['A4', 'B4', 'A3'];
+// 組と番号をまとめた見出し（「A」「1組」→「A-12」「1-12」。組がなければ番号だけ）
+function noLabel_(kumi, no) {
+  const k = String(kumi || '').replace(/組$/, '');
+  return k ? k + '-' + no : String(no);
+}
+// 印刷の設定（本番の画面からの印刷でも同じにするため）
+function printOpt_(st) {
+  st = st || {};
+  return {
+    name: NAME_MODES.indexOf(st.printName) >= 0 ? st.printName : 'フルネーム',
+    kana: PRINT_KANA.indexOf(st.printKana) >= 0 ? st.printKana : 'ひらがな',
+    roma: st.printRoma === true,
+    paper: PRINT_PAPER.indexOf(st.printPaper) >= 0 ? st.printPaper : 'A4',
+    size: ['大', '中', '小'].indexOf(st.printSize) >= 0 ? st.printSize : '中',
+  };
+}
+
 function cleanClass_(c, stored) {
   const out = defaultClass_(String(c.name || '').trim() || 'クラス', String(c.roomId || ''));
   const seen = new Set();
   out.students = (c.students || []).map(s => ({
     id: String(s.id || newId_()),
+    kumi: String(s.kumi == null ? '' : s.kumi).normalize('NFKC').trim().replace(/組$/, '').slice(0, 20),   // 組（合同の授業で、いくつかの組の生徒が入るとき）
     no: String(s.no == null ? '' : s.no).normalize('NFKC').trim(),
     name: String(s.name || '').replace(/\s+/g, ' ').trim(),
     kana: String(s.kana || '').replace(/\s+/g, ' ').trim(),
+    roma: String(s.roma || '').normalize('NFKC').replace(/\s+/g, ' ').trim().slice(0, 40),   // 印刷のローマ字（空なら、ふりがなから自動）
     sex: s.sex === 'M' || s.sex === 'F' ? s.sex : '',
     front: clampInt_(s.front, 0, LAYOUT_MAX, 0),
     fixR: clampInt_(s.fixR, 0, LAYOUT_MAX, 0),
@@ -516,6 +537,11 @@ function cleanClass_(c, stored) {
     nameMode: NAME_MODES.indexOf(st.nameMode) >= 0 ? st.nameMode : '苗字だけ',
     sexMark: ['MF', '男女', 'なし'].indexOf(st.sexMark) >= 0 ? st.sexMark : 'MF',   // 印刷の性別の書き方（M・F／男・女／出さない）
     printHead: typeof st.printHead === 'string' ? st.printHead.replace(/[^CDW]/g, '') : 'CDW',   // 印刷の見出しに入れるもの（C=クラス名、D=日付、W=「席替え」の文字）
+    printName: NAME_MODES.indexOf(st.printName) >= 0 ? st.printName : 'フルネーム',       // 印刷の名前（フルネーム／苗字だけ／名前だけ）
+    printKana: PRINT_KANA.indexOf(st.printKana) >= 0 ? st.printKana : 'ひらがな',        // 印刷のふりがな（ひらがな／カタカナ／ローマ字／なし）
+    printRoma: st.printRoma === true,                                                   // 印刷の名前を、漢字なしのローマ字だけにする
+    printPaper: PRINT_PAPER.indexOf(st.printPaper) >= 0 ? st.printPaper : 'A4',         // 印刷の紙（A4／B4／A3）
+    printSize: ['大', '中', '小'].indexOf(st.printSize) >= 0 ? st.printSize : '中',      // 印刷の文字の大きさ（中＝自動）
     speed: Math.min(2, Math.max(0.5, Number(st.speed) || 1)),   // 発表スピード（0.5＝ゆっくり 〜 2＝はやい）
     dondenMin: clampInt_(st.dondenMin, 0, 5, 0),                // 入れかえチャンスの回数（最少）
     bigRate: st.bigRate == null && st.bigOn === false ? 0 : clampInt_(st.bigRate, 0, 100, 50),   // 大どんでん返しが出る確率（％、0〜100）
@@ -545,10 +571,11 @@ function classWarnings_(cls) {
   const w = [];
   const nos = {};
   cls.students.forEach(s => {
+    const k = (s.kumi ? s.kumi + '組の' : '') + '番号「' + s.no + '」';
     if (!s.no) w.push('「' + (s.name || '名前なし') + '」さんの番号が空です。');
-    else if (nos[s.no]) w.push('番号「' + s.no + '」が2人います。');
-    nos[s.no] = true;
-    if (!s.name) w.push('番号「' + s.no + '」の名前が空です。');
+    else if (nos[(s.kumi || '') + '|' + s.no]) w.push(k + 'が2人います。');
+    nos[(s.kumi || '') + '|' + s.no] = true;
+    if (!s.name) w.push(k + 'の名前が空です。');
   });
   return w;
 }
@@ -716,7 +743,7 @@ function tTest(classId) {
     return {
       ok: true,
       note: out.note,
-      cells: ctx.students.map(s => ({ id: s.id, no: s.no, name: s.name, kana: s.kana, sex: s.sex, r: out.result[s.id].r, c: out.result[s.id].c })),
+      cells: ctx.students.map(s => ({ id: s.id, no: s.no, name: s.name, kana: s.kana, roma: s.roma, sex: s.sex, r: out.result[s.id].r, c: out.result[s.id].c })),
     };
   } catch (e) {
     return { ok: false, message: String(e.message || e).replace(/^PUBLIC:/, '') };
@@ -771,7 +798,7 @@ function bShuffle(classId, arr, trial) {
       const out = assign_(ctx, pub);
       const now = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy/MM/dd HH:mm');
       const cells = ctx.students.map(s => ({
-        id: s.id, no: s.no, name: s.name, kana: s.kana, sex: s.sex, r: out.result[s.id].r, c: out.result[s.id].c,
+        id: s.id, no: s.no, name: s.name, kana: s.kana, roma: s.roma, sex: s.sex, r: out.result[s.id].r, c: out.result[s.id].c,
       }));
       if (trial) return { time: now, cells: cells, trial: true };
       ctx.cls.result = { time: now, roomId: ctx.cls.roomId, cells: cells };
@@ -801,11 +828,13 @@ function bOrder(classId, fromRight, save) {
     const ctx = context_(st, classId);
     const seats = ctx.seats.slice().sort((a, b) =>
       (fromRight ? b.c - a.c : a.c - b.c) || a.r - b.r);
+    // 組ごとに、出席番号の順（組がないときは番号だけ）
     const studs = ctx.students.slice().sort((a, b) =>
-      (Number(a.no) || 99999) - (Number(b.no) || 99999) || String(a.no).localeCompare(String(b.no)));
+      String(a.kumi).localeCompare(String(b.kumi), 'ja', { numeric: true }) ||
+      (Number(a.rawNo) || 99999) - (Number(b.rawNo) || 99999) || String(a.rawNo).localeCompare(String(b.rawNo)));
     const now = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy/MM/dd HH:mm');
     const cells = studs.map((s, i) => ({
-      id: s.id, no: s.no, name: s.name, kana: s.kana, sex: s.sex, r: seats[i].r, c: seats[i].c,
+      id: s.id, no: s.no, name: s.name, kana: s.kana, roma: s.roma, sex: s.sex, r: seats[i].r, c: seats[i].c,
     }));
     if (save === false) return { time: now, cells: cells, result: null };
     ctx.cls.result = { time: now, roomId: ctx.cls.roomId, cells: cells, order: true };
@@ -852,6 +881,7 @@ function boardInfo_(st, classId) {
     nameMode: cfg.nameMode,
     sexMark: (ctx.cls.settings || {}).sexMark || 'MF',
     printHead: typeof (ctx.cls.settings || {}).printHead === 'string' ? ctx.cls.settings.printHead : 'CDW',
+    printOpt: printOpt_(ctx.cls.settings),
     speed: Math.min(2, Math.max(0.5, Number((ctx.cls.settings || {}).speed) || 1)),
     dondenMin: clampInt_((ctx.cls.settings || {}).dondenMin, 0, 5, 0),
     bigRate: (() => { const s = ctx.cls.settings || {}; return s.bigRate == null && s.bigOn === false ? 0 : clampInt_(s.bigRate, 0, 100, 50); })(),
@@ -894,11 +924,16 @@ function context_(st, classId) {
   const room = st.room[cls.roomId];
   if (!room) throw new Error('このクラスで使う教室が決まっていません。「教室の設定」のタブで確認してください。');
   const cfg = makeCfg_(cls, room);
+  // 組が2つ以上あるときは、番号に組をつけて見分ける（例：A組の12番 → A-12）
+  const multi = new Set((cls.students || []).map(s => s.kumi || '')).size > 1;
   const students = (cls.students || []).map(s => ({
     id: s.id,
-    no: s.no,
+    kumi: s.kumi || '',
+    rawNo: s.no,
+    no: multi ? noLabel_(s.kumi, s.no) : s.no,
     name: s.name,
     kana: s.kana || '',
+    roma: s.roma || '',
     sex: s.sex || '',
     front: s.front > 0 ? rowOfRank_(cfg, s.front) : 0, // こっそり前方配慮（前から○行目 → 行番号）
     fixR: s.fixR || 0,
