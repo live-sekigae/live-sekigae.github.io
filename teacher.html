@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#13c2a3">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.56">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.56">
+<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.57">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.57">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ライブ席替え">
@@ -293,7 +293,20 @@
   header.hasbg #status:not(:empty) { background: rgba(255,255,255,.9); }
   .bdRow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 0;border-bottom:1px solid #eee}
   .bdRow .bdDel, .bdRow .apDel{margin-left:auto}
-  .apRow .bdChip{padding:1px 10px}
+  .adjList{display:flex;flex-direction:column;gap:6px;margin:10px 0 6px}
+  .adjList .cap{font-size:13px;font-weight:bold;color:#667}
+  .pairCard{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;background:#fff;border:1px solid #dde3ee;border-left:4px solid #7aa7e0;border-radius:10px;padding:7px 10px}
+  .pairCard .who{font-weight:bold;white-space:nowrap}
+  .pairCard .arw{color:#667;white-space:nowrap}
+  .pairCard .del{margin-left:auto}
+  .pairCard .brk{flex-basis:100%;height:0}
+  .pairCard .lvLbl{font-size:13px;color:#667}
+  .pairCard select{font-size:13px;padding:3px 6px;max-width:100%}
+  /* 離すペアはオレンジ（離す）、ペアワークの相手は緑（いっしょ）で見分ける */
+  .pairCard.ap{background:#fff6f0;border-color:#f6d3bd;border-left-color:#e8590c}
+  .pairCard.ap .arw{color:#e8590c;font-weight:bold}
+  .pairCard.bd{background:#f0faf2;border-color:#c6e7cf;border-left-color:#2f9e44}
+  .pairCard.bd .bdChip{background:#fff;border-color:#9fd6ad}
   .bdChip{display:inline-block;background:#eef5ff;border:1px solid #b9d3f5;border-radius:12px;padding:1px 4px 1px 10px;white-space:nowrap}
   .bdChip .small{padding:0 6px;margin-left:2px}
 </style>
@@ -334,8 +347,8 @@
     </div>
   </div>
 
-<script src="shim.js?v=v1.56"></script>
-<script src="core.js?v=v1.56"></script>
+<script src="shim.js?v=v1.57"></script>
+<script src="core.js?v=v1.57"></script>
 <script>
   /* ============================================================
    * 準備
@@ -989,7 +1002,7 @@
     const gp = 6;
     const zm = parseFloat(document.documentElement.style.zoom) || 1;
     const topH = ($('topFix') ? $('topFix').offsetHeight : 120);
-    const availW = (roomFitW || 700) - 30 - 4;
+    const availW = (roomFitW || 700) - 30 - 20;   // 画面の右のスクロールの線が出ても、はみ出さないよう少し余裕をとる
     const availH = Math.max(300, window.innerHeight / zm - topH - 150);
     const usedR = new Set(r.desks.map(k => Number(k.split('-')[0]))), usedC = new Set(r.desks.map(k => Number(k.split('-')[1])));
     const isAR = i => r.desks.length && !usedR.has(i), isAC = j => r.desks.length && !usedC.has(j);
@@ -1288,7 +1301,7 @@
         (i === 0 ? '左端の列' : '左から' + (i + 1) + '列目まで') + '</option>'))
       .concat(deskCols.map((_, i) => '<option value="' + -(i + 1) + '"' + (s.side === -(i + 1) ? ' selected' : '') + '>' +
         (i === 0 ? '右端の列' : '右から' + (i + 1) + '列目まで') + '</option>')).join('');
-    const nameOf = id => { const s = cls.students.find(x => x.id === id); return s ? noL(s) + ' ' + s.name : '？'; };
+    const nameOf = id => { const s = cls.students.find(x => x.id === id); return s ? noL(s) + ' ' + String(s.name).replace(/\(ｻﾝﾌﾟﾙ\)$/, '') : '？'; };
     const studentOpts = cls.students.map(s => '<option value="' + s.id + '">' + esc(noL(s) + ' ' + s.name) + '</option>').join('');
 
     secBox().innerHTML = `
@@ -1317,21 +1330,22 @@
         <select id="apLv">${apOpts(1)}</select>
         <button class="primary" id="apAdd">＋ 追加</button>
       </div>
-      ${cls.apart.length ? cls.apart.map((p, i) =>
-        '<div class="bdRow apRow"><span class="bdChip">' + esc(nameOf(p[0])) + '</span><span>↔</span><span class="bdChip">' + esc(nameOf(p[1])) + '</span>' +
-        '<select class="apLv" data-i="' + i + '">' + apOpts(p[2] || 1) + '</select>' +
-        '<button class="small danger apDel" data-i="' + i + '">消す</button></div>').join('')
+      ${cls.apart.length ? '<div class="adjList"><div class="cap">登録ずみ（' + cls.apart.length + '組）</div>' + cls.apart.map((p, i) =>
+        '<div class="pairCard ap"><span class="who">' + esc(nameOf(p[0])) + '</span><span class="arw">↔</span><span class="who">' + esc(nameOf(p[1])) + '</span>' +
+        '<button class="small danger apDel del" data-i="' + i + '">消す</button><span class="brk"></span>' +
+        '<span class="lvLbl">離し方</span><select class="apLv" data-i="' + i + '">' + apOpts(p[2] || 1) + '</select></div>').join('') + '</div>'
         : '<p class="hint">まだありません。</p>'}
       <h2>ペアワークの相手<span class="help left" tabindex="0">？<span class="pop">机のある列を左から数えて、1番目と2番目、3番目と4番目…の2人がペアになります（通路の列は数えません）。<br>相手を2人以上入れると、そのうちのだれかがペアになります。</span></span></h2>
       <div class="row">
         <select id="bdA">${studentOpts}</select> のペアを <select id="bdB">${studentOpts}</select> にする
         <button class="primary" id="bdAdd">＋ 追加</button>
       </div>
-      ${cls.buddy.length ? cls.buddy.map((b, i) =>
-        '<div class="bdRow"><b>' + esc(nameOf(b.id)) + '</b><span>のペア →</span>' +
+      ${cls.buddy.length ? '<div class="adjList"><div class="cap">登録ずみ（' + cls.buddy.length + '人）</div>' + cls.buddy.map((b, i) =>
+        '<div class="pairCard bd"><span class="who">' + esc(nameOf(b.id)) + '</span><span class="arw">のペアは</span>' +
+        '<button class="small danger bdDel del" data-i="' + i + '">消す</button><span class="brk"></span>' +
         b.with.map((w, j) => '<span class="bdChip">' + esc(nameOf(w)) +
-          ' <button class="small bdOff" data-i="' + i + '" data-j="' + j + '" title="はずす">×</button></span>').join('<span>か</span>') +
-        '<button class="small danger bdDel" data-i="' + i + '">消す</button></div>').join('')
+          ' <button class="small bdOff" data-i="' + i + '" data-j="' + j + '" title="はずす">×</button></span>').join('<span class="arw">か</span>') +
+        '</div>').join('') + '</div>'
         : '<p class="hint">まだありません。</p>'}
 
       <label class="chk"><input type="checkbox" id="diag" ${cls.settings.diagonal ? 'checked' : ''}> 「となりにしない（まわり1マス）」のときは、ななめも「となり」とみなす</label>
@@ -2181,7 +2195,7 @@
     }
   } catch (e) {}
 </script>
-<script src="data.js?v=v1.56"></script>
-<script src="license.js?v=v1.56"></script>
+<script src="data.js?v=v1.57"></script>
+<script src="license.js?v=v1.57"></script>
 </body>
 </html>
