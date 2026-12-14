@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#13c2a3">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.53">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.53">
+<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.54">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.54">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ライブ席替え">
@@ -185,7 +185,9 @@
   th { font-size: 14px; color: #555; }
   .ro-list table { table-layout: fixed; }
   .ro-list col.c-kumi { width: 56px; }
-  .ro-list col.c-roma { width: 17%; }
+  .ro-list col.c-roma { width: 15%; }
+  .ro-list col.c-role { width: 9%; }
+  .ro-list td input.rl::placeholder { color: #c3c8d2; }
   .ro-list td input.rm::placeholder { color: #aab3c2; }
   .ro-list col.c-no { width: 64px; }
   .ro-list td input.kumi { padding-left: 6px; padding-right: 4px; }
@@ -257,7 +259,10 @@
   .ps-page { font-family: "BIZ UDMincho", "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif; color: #000; }
   .ps-grid { display: grid; }
   .ps-seat { border: 0.35mm solid #000; margin: 0 -0.35mm -0.35mm 0; display: flex; flex-direction: column; overflow: hidden; }
-  .ps-no { height: 30%; display: flex; align-items: center; justify-content: center; border-bottom: 0.2mm dotted #555; }
+  .ps-no { height: 30%; display: flex; align-items: center; justify-content: center; border-bottom: 0.2mm dotted #555; position: relative; }
+  .ps-nn { flex: 1; text-align: center; min-width: 0; }
+  .ps-role { flex: 0 0 auto; margin-right: 0.6mm; border: 0.3mm solid #000; border-radius: 1mm;
+    padding: 0 0.7mm; line-height: 1.2; font-weight: bold; background: #fff; white-space: nowrap; }
   .ps-body { flex: 1; display: flex; min-height: 0; }
   .ps-sex { width: 4.5mm; border-right: 0.2mm dotted #555; display: flex; align-items: center; justify-content: center; font-size: 3mm; }
   .ps-names { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2mm; }
@@ -320,8 +325,8 @@
     </div>
   </div>
 
-<script src="shim.js?v=v1.53"></script>
-<script src="core.js?v=v1.53"></script>
+<script src="shim.js?v=v1.54"></script>
+<script src="core.js?v=v1.54"></script>
 <script>
   /* ============================================================
    * 準備
@@ -501,7 +506,8 @@
         if (m) parts = [m[1], parts[0].slice(parts[0].length - m[2].length)];
       }
       if (/^(組|クラス|番号|出席番号|no\.?|氏名|名前)$/i.test(parts[0])) return;   // 見出しの行はとばす
-      const x = { kumi: '', no: '', name: '', kana: '', roma: '', sex: '' };
+      const x = { kumi: '', no: '', name: '', kana: '', roma: '', sex: '', role: '' };
+      parts = parts.filter(v => { const m = v.match(/^役割[:：](.*)$/); if (m) { x.role = m[1].trim(); return false; } return true; });
       // 「組・番号・氏名」の順のとき（例：A　12　佐藤 陽菜）。組は短い文字（A・1・1組 など）
       if (parts.length >= 3 && /^\d+$/.test(parts[1].normalize('NFKC')) && /^\S{1,6}$/.test(parts[0]) && !/^[ぁ-んァ-ヶー]+$/.test(parts[0]))
         x.kumi = parts.shift().normalize('NFKC').replace(/組$/, '');
@@ -565,13 +571,14 @@
         '・組・ふりがな・性別はなくても大丈夫です。性別は「男」か「女」を選びます',
         '・組は、いくつかの組がいっしょの授業（選択授業・合同授業）のときに入れます（例：A、1）',
         '・ローマ字は、ふつうは空けたままで大丈夫です（ふりがなから自動で作ります）。自動の書き方とちがう人だけ入れます（例：Takeuchi Ryoma）',
+        '・役割は、座席表の印刷で名前の上に札で出ます（例：室長、副室長。6文字まで）。ない人は空けたままで大丈夫です',
         '・人数が多いときは、下に行を足してください。使わない行は空けたままで大丈夫です',
         '・保存したら、このファイルを「ライブ席替え」の名簿の枠にドラッグして入れます'];
       let rows = '';
       for (let r = 1; r <= 41; r++) {
-        let cells = r === 1 ? ['組', '番号', '氏名', 'ふりがな', '性別', 'ローマ字'].map((v, i) => str('ABCDEF'[i] + 1, v, true)).join('')
+        let cells = r === 1 ? ['組', '番号', '氏名', 'ふりがな', '性別', 'ローマ字', '役割'].map((v, i) => str('ABCDEFG'[i] + 1, v, true)).join('')
           : `<c r="B${r}"><v>${r - 1}</v></c>`;
-        if (notes[r - 1]) cells += str('H' + r, notes[r - 1], r === 1);
+        if (notes[r - 1]) cells += str('I' + r, notes[r - 1], r === 1);
         rows += `<row r="${r}">${cells}</row>`;
       }
       const font = '<sz val="11"/><name val="游ゴシック"/><family val="3"/><charset val="128"/>';
@@ -671,18 +678,21 @@
         const h = rows[hi], f = test => h.findIndex(test);
         const ci = [f(v => /番号|^no\.?$/i.test(v)), f(v => NAME.test(v) && !KANA.test(v)), f(v => KANA.test(v)), f(v => /性別|男女/.test(v)), f(v => /ローマ字|ﾛｰﾏ字|romaji/i.test(v))];
         const ki = f(v => /^(組|クラス|学級)$/.test(v));   // 組の列（なくてもよい）
+        const ri = f(v => /^(役割|役職|係)$/.test(v));       // 役割の列（なくてもよい）
         rows = rows.slice(hi + 1);
         // 組があるときは「組・番号・…」の順にする。組が空の行は、組なしで読む
         pick = r => {
           const a = ci.map(i => i >= 0 ? (r[i] || '') : '');
           const k = ki >= 0 ? String(r[ki] || '').trim() : '';
           if (k && !a[0]) a[0] = '0';   // 番号がないときも、組と名前を取りちがえないように
+          const rl = ri >= 0 ? String(r[ri] || '').trim() : '';
+          if (rl) a.push('役割:' + rl);
           return k ? [/組$/.test(k) ? k : k + '組'].concat(a) : a;
         };
       }
       return rows.map(pick)
         .map(r => r.map(v => String(v).replace(/\s*[\t\r\n,]+\s*/g, ' ').trim()))
-        .filter(r => hi >= 0 ? r[r.length - 4] : r.some(v => v && !/^\d+$/.test(v.normalize('NFKC'))))
+        .filter(r => hi >= 0 ? r.filter(v => !/^役割:/.test(v))[r.filter(v => !/^役割:/.test(v)).length - 4] : r.some(v => v && !/^\d+$/.test(v.normalize('NFKC'))))
         .map(r => r.join('\t')).join('\n');
     }
 
@@ -739,7 +749,7 @@
     let max = Math.max(0, ...cls.students.map(s => Number(s.no) || 0));
     list.forEach(x => {
       if (x.no === '0') x.no = '';
-      cls.students.push({ id: uid(), kumi: x.kumi || '', no: x.no || String(++max), name: x.name, kana: x.kana || '', roma: x.roma || '', sex: x.sex || '',
+      cls.students.push({ id: uid(), kumi: x.kumi || '', no: x.no || String(++max), name: x.name, kana: x.kana || '', roma: x.roma || '', role: x.role || '', sex: x.sex || '',
                           front: x.front || 0, side: x.side || 0, fixR: 0, fixC: 0 });
       if (x.no) max = Math.max(max, Number(x.no) || 0);
     });
@@ -802,8 +812,8 @@
         ${n ? '<button class="danger" id="delAll">🗑 名前をぜんぶ消す</button>' : ''}
       </div>
       <div class="ro-list"><table>
-        <colgroup><col class="c-kumi"><col class="c-no"><col><col><col class="c-roma"><col class="c-sx"><col class="c-del"></colgroup>
-        <tr><th>組</th><th>番号</th><th>氏名</th><th>ふりがな</th><th title="空なら、ふりがなから自動で作ります（うすい字が自動の書き方）">ローマ字</th><th>性別</th><th></th></tr>
+        <colgroup><col class="c-kumi"><col class="c-no"><col><col><col class="c-roma"><col class="c-role"><col class="c-sx"><col class="c-del"></colgroup>
+        <tr><th>組</th><th>番号</th><th>氏名</th><th>ふりがな</th><th title="空なら、ふりがなから自動で作ります（うすい字が自動の書き方）">ローマ字</th><th title="座席表の印刷で、札にして出します（例：室長、副室長）">役割</th><th>性別</th><th></th></tr>
         ${cls.students.map(s => `
           <tr data-id="${s.id}">
             <td><input type="text" class="kumi" value="${esc(s.kumi || '')}" maxlength="20"></td>
@@ -811,6 +821,7 @@
             <td><input type="text" class="nm" value="${esc(s.name)}"></td>
             <td><input type="text" class="kn" value="${esc(s.kana || '')}"></td>
             <td><input type="text" class="rm" value="${esc(s.roma || '')}" placeholder="${esc(autoRoma(s))}" maxlength="40"></td>
+            <td><input type="text" class="rl" value="${esc(s.role || '')}" placeholder="${s === cls.students[0] ? '例）室長' : ''}" maxlength="6"></td>
             <td><select class="sx">
               <option value=""${!s.sex ? ' selected' : ''}>－</option>
               <option value="M"${s.sex === 'M' ? ' selected' : ''}>男</option>
@@ -889,7 +900,7 @@
           const nm = String(oc.name || '').normalize('NFKC');
           const m = nm.match(/([A-Za-z0-9]+)組?$/);
           const k = m ? m[1] : nm;
-          (oc.students || []).forEach(x => list.push({ kumi: x.kumi || k, no: x.no, name: x.name, kana: x.kana, roma: x.roma, sex: x.sex,
+          (oc.students || []).forEach(x => list.push({ kumi: x.kumi || k, no: x.no, name: x.name, kana: x.kana, roma: x.roma, role: x.role || '', sex: x.sex,
                                                        front: x.front || 0, side: x.side || 0 }));
           names.push('「' + oc.name + '」' + (oc.students || []).length + '人');
         }
@@ -919,6 +930,7 @@
       tr.querySelector('.kn').oninput = e => { s.kana = e.target.value; tr.querySelector('.rm').placeholder = autoRoma(s); saveClass(); };
       tr.querySelector('.nm').addEventListener('input', () => { tr.querySelector('.rm').placeholder = autoRoma(s); });
       tr.querySelector('.rm').oninput = e => { s.roma = e.target.value; saveClass(); };
+      tr.querySelector('.rl').oninput = e => { s.role = e.target.value; saveClass(); };
       tr.querySelector('.sx').onchange = e => { s.sex = e.target.value; saveClass(); };
       tr.querySelector('.del').onclick = () => {
         cls.students = cls.students.filter(x => x !== s);
@@ -1454,7 +1466,7 @@
   const PAPER = { A4: [210, 297], B4: [257, 364], A3: [297, 420] };   // 紙の大きさ（mm：短い辺・長い辺）
   function printSeatHTML(o) {
     // o = { rows, cols, desks:['行-列'…], deskPos, cells:[{id,r,c,no,name,kana,sex}], flip, title, opt:{name,kana,roma,paper,size} }
-    const opt = Object.assign({ name: 'フルネーム', kana: 'ひらがな', roma: false, paper: 'A4', size: '中' }, o.opt || {});
+    const opt = Object.assign({ name: 'フルネーム', kana: 'ひらがな', roma: false, role: true, paper: 'A4', size: '中' }, o.opt || {});
     const esc2 = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch =>
       ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
     const zen = s => String(s || '').trim().replace(/\s+/g, /[^\x20-\x7e]/.test(s || '') ? '　' : ' ');   // 苗字と名前の間を全角スペースに（ローマ字は半角）
@@ -1500,8 +1512,11 @@
         const nameF = Math.min(h * (showKana ? 0.26 : 0.32) * big, w / Math.max(textW(nm), 5 / big));
         const kanaF = Math.min(h * 0.11 * big, w / Math.max(textW(kn), 8 / big));
         const noF = Math.min(h * 0.17, 7, unitW / Math.max(textW(x.no), 2) * 0.9);
+        const role = opt.role === false ? '' : String((o.roles && o.roles[x.id]) || x.role || '');   // 役割の札（室長 など）
+        const roleF = Math.min(noF * 0.78, (unitW * 0.42) / Math.max(textW(role), 1.5));
         seats += '<div class="ps-seat">' +
-          '<div class="ps-no" style="font-size:' + noF + 'mm">' + esc2(x.no) + '</div>' +
+          '<div class="ps-no" style="font-size:' + noF + 'mm"><span class="ps-nn">' + esc2(x.no) + '</span>' +
+            (role ? '<span class="ps-role" style="font-size:' + roleF + 'mm">' + esc2(role) + '</span>' : '') + '</div>' +
           '<div class="ps-body">' +
             (showSex ? '<div class="ps-sex">' + esc2(sexText(x.sex)) + '</div>' : '') +
             '<div class="ps-names">' +
@@ -1891,7 +1906,7 @@
     const head = typeof cls.settings.printHead === 'string' ? cls.settings.printHead : 'CDW';
     const po = {   // 印刷の名前・ふりがな・紙・文字の大きさ（「本番」から印刷するときも同じ）
       name: cls.settings.printName || 'フルネーム', kana: cls.settings.printKana || 'ひらがな',
-      roma: cls.settings.printRoma === true, paper: cls.settings.printPaper || 'A4', size: cls.settings.printSize || '中',
+      roma: cls.settings.printRoma === true, role: cls.settings.printRole !== false, paper: cls.settings.printPaper || 'A4', size: cls.settings.printSize || '中',
     };
     const pbtn = (key, list, cur, cls2) => list.map(([v, l]) =>
       '<button class="rs-btn small popt' + (cur === v ? ' on' : '') + '" data-k="' + key + '" data-v="' + v + '">' + l + '</button>').join('');
@@ -1945,6 +1960,8 @@
           <div class="rs-2">${pbtn('printRoma', [['0', '漢字'], ['1', 'ローマ字だけ']], po.roma ? '1' : '0')}</div>
           ${po.roma ? '' : `<div class="rs-sub">ふりがな</div>
           <div class="rs-4">${pbtn('printKana', [['ひらがな', 'ひらがな'], ['カタカナ', 'カタカナ'], ['ローマ字', 'ローマ字'], ['なし', 'なし']], po.kana)}</div>`}
+          ${cls.students.some(s => s.role) ? `<div class="rs-sub">役割の札（室長 など）</div>
+          <div class="rs-2">${pbtn('printRole', [['1', '出す'], ['0', '出さない']], po.role ? '1' : '0')}</div>` : ''}
           <div class="rs-sub">紙の大きさ</div>
           <div class="rs-3">${pbtn('printPaper', [['A4', 'A4'], ['B4', 'B4'], ['A3', 'A3']], po.paper)}</div>
           <div class="rs-sub">文字の大きさ</div>
@@ -1982,7 +1999,7 @@
     });
     document.querySelectorAll('button.popt').forEach(b => {
       b.onclick = () => {
-        cls.settings[b.dataset.k] = b.dataset.k === 'printRoma' ? b.dataset.v === '1' : b.dataset.v;
+        cls.settings[b.dataset.k] = b.dataset.k === 'printRoma' || b.dataset.k === 'printRole' ? b.dataset.v === '1' : b.dataset.v;
         saveClass(); drawResult();
       };
     });
@@ -2031,6 +2048,7 @@
       b.onclick = () => printSeats({
         rows: r.rows, cols: r.cols, desks: r.desks, deskPos: r.deskPos, sexMark: sexMark,
         cells: res.cells, flip: b.dataset.flip === '1', opt: po,
+        roles: Object.fromEntries(cls.students.map(x => [x.id, x.role || ''])),   // 役割はいまの名簿から
         title: makeHead(cls.name, printDate.text, head, res.order),
       });
     });
@@ -2115,7 +2133,7 @@
     }
   } catch (e) {}
 </script>
-<script src="data.js?v=v1.53"></script>
-<script src="license.js?v=v1.53"></script>
+<script src="data.js?v=v1.54"></script>
+<script src="license.js?v=v1.54"></script>
 </body>
 </html>

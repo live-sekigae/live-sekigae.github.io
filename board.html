@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#13c2a3">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.53">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.53">
+<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.54">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.54">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ライブ席替え">
@@ -277,7 +277,10 @@
   .ps-page { font-family: "BIZ UDMincho", "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif; color: #000; }
   .ps-grid { display: grid; }
   .ps-seat { border: 0.35mm solid #000; margin: 0 -0.35mm -0.35mm 0; display: flex; flex-direction: column; overflow: hidden; }
-  .ps-no { height: 30%; display: flex; align-items: center; justify-content: center; border-bottom: 0.2mm dotted #555; }
+  .ps-no { height: 30%; display: flex; align-items: center; justify-content: center; border-bottom: 0.2mm dotted #555; position: relative; }
+  .ps-nn { flex: 1; text-align: center; min-width: 0; }
+  .ps-role { flex: 0 0 auto; margin-right: 0.6mm; border: 0.3mm solid #000; border-radius: 1mm;
+    padding: 0 0.7mm; line-height: 1.2; font-weight: bold; background: #fff; white-space: nowrap; }
   .ps-body { flex: 1; display: flex; min-height: 0; }
   .ps-sex { width: 4.5mm; border-right: 0.2mm dotted #555; display: flex; align-items: center; justify-content: center; font-size: 3mm; }
   .ps-names { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2mm; }
@@ -702,8 +705,8 @@
     </div>
   </div>
 
-<script src="shim.js?v=v1.53"></script>
-<script src="core.js?v=v1.53"></script>
+<script src="shim.js?v=v1.54"></script>
+<script src="core.js?v=v1.54"></script>
 <script>
   let info = null;      // 教室の形・名前
   let prefs = {};       // みんなの希望 { 生徒のid: {type:'前'|'後ろ'|'固定', r, c} }
@@ -3108,7 +3111,7 @@
   const PAPER = { A4: [210, 297], B4: [257, 364], A3: [297, 420] };   // 紙の大きさ（mm：短い辺・長い辺）
   function printSeatHTML(o) {
     // o = { rows, cols, desks:['行-列'…], deskPos, cells:[{id,r,c,no,name,kana,sex}], flip, title, opt:{name,kana,roma,paper,size} }
-    const opt = Object.assign({ name: 'フルネーム', kana: 'ひらがな', roma: false, paper: 'A4', size: '中' }, o.opt || {});
+    const opt = Object.assign({ name: 'フルネーム', kana: 'ひらがな', roma: false, role: true, paper: 'A4', size: '中' }, o.opt || {});
     const esc2 = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch =>
       ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
     const zen = s => String(s || '').trim().replace(/\s+/g, /[^\x20-\x7e]/.test(s || '') ? '　' : ' ');   // 苗字と名前の間を全角スペースに（ローマ字は半角）
@@ -3154,8 +3157,11 @@
         const nameF = Math.min(h * (showKana ? 0.26 : 0.32) * big, w / Math.max(textW(nm), 5 / big));
         const kanaF = Math.min(h * 0.11 * big, w / Math.max(textW(kn), 8 / big));
         const noF = Math.min(h * 0.17, 7, unitW / Math.max(textW(x.no), 2) * 0.9);
+        const role = opt.role === false ? '' : String((o.roles && o.roles[x.id]) || x.role || '');   // 役割の札（室長 など）
+        const roleF = Math.min(noF * 0.78, (unitW * 0.42) / Math.max(textW(role), 1.5));
         seats += '<div class="ps-seat">' +
-          '<div class="ps-no" style="font-size:' + noF + 'mm">' + esc2(x.no) + '</div>' +
+          '<div class="ps-no" style="font-size:' + noF + 'mm"><span class="ps-nn">' + esc2(x.no) + '</span>' +
+            (role ? '<span class="ps-role" style="font-size:' + roleF + 'mm">' + esc2(role) + '</span>' : '') + '</div>' +
           '<div class="ps-body">' +
             (showSex ? '<div class="ps-sex">' + esc2(sexText(x.sex)) + '</div>' : '') +
             '<div class="ps-names">' +
@@ -3276,6 +3282,7 @@
         rows: info.rows, cols: info.cols, desks: info.desks, deskPos: info.deskPos, sexMark: info.sexMark,
         cells: cells.map(x => Object.assign({}, x, { name: String(x.name || '').replace(/\(ｻﾝﾌﾟﾙ\)$/, '') })),
         flip: b.dataset.flip === '1',   // 1 = 教卓から見た図、0 = 生徒から見た図
+        roles: Object.fromEntries((info.students || []).map(x => [x.id, x.role || ''])),   // 役割はいまの名簿から
         opt: info.printOpt,              // 名前・ふりがな・紙・文字の大きさ（「準備・設定」で決めたもの）
         title: makeHead(info.title.replace('　席替え', ''), dateOf(orderTitle ? '' : $('time').textContent),
                         info.printHead, orderTitle),

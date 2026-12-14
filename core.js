@@ -497,6 +497,7 @@ function printOpt_(st) {
     name: NAME_MODES.indexOf(st.printName) >= 0 ? st.printName : 'フルネーム',
     kana: PRINT_KANA.indexOf(st.printKana) >= 0 ? st.printKana : 'ひらがな',
     roma: st.printRoma === true,
+    role: st.printRole !== false,
     paper: PRINT_PAPER.indexOf(st.printPaper) >= 0 ? st.printPaper : 'A4',
     size: ['大', '中', '小'].indexOf(st.printSize) >= 0 ? st.printSize : '中',
   };
@@ -512,6 +513,7 @@ function cleanClass_(c, stored) {
     name: String(s.name || '').replace(/\s+/g, ' ').trim(),
     kana: String(s.kana || '').replace(/\s+/g, ' ').trim(),
     roma: String(s.roma || '').normalize('NFKC').replace(/\s+/g, ' ').trim().slice(0, 40),   // 印刷のローマ字（空なら、ふりがなから自動）
+    role: String(s.role || '').replace(/\s+/g, '').trim().slice(0, 6),   // 役割（室長・副室長・学級委員 など。印刷の札に出す）
     sex: s.sex === 'M' || s.sex === 'F' ? s.sex : '',
     front: clampInt_(s.front, 0, LAYOUT_MAX, 0),
     fixR: clampInt_(s.fixR, 0, LAYOUT_MAX, 0),
@@ -540,6 +542,7 @@ function cleanClass_(c, stored) {
     printName: NAME_MODES.indexOf(st.printName) >= 0 ? st.printName : 'フルネーム',       // 印刷の名前（フルネーム／苗字だけ／名前だけ）
     printKana: PRINT_KANA.indexOf(st.printKana) >= 0 ? st.printKana : 'ひらがな',        // 印刷のふりがな（ひらがな／カタカナ／ローマ字／なし）
     printRoma: st.printRoma === true,                                                   // 印刷の名前を、漢字なしのローマ字だけにする
+    printRole: st.printRole !== false,                                                  // 印刷に役割の札を出す（はじめは出す）
     printPaper: PRINT_PAPER.indexOf(st.printPaper) >= 0 ? st.printPaper : 'A4',         // 印刷の紙（A4／B4／A3）
     printSize: ['大', '中', '小'].indexOf(st.printSize) >= 0 ? st.printSize : '中',      // 印刷の文字の大きさ（中＝自動）
     speed: Math.min(2, Math.max(0.5, Number(st.speed) || 1)),   // 発表スピード（0.5＝ゆっくり 〜 2＝はやい）
@@ -1041,7 +1044,7 @@ function boardInfo_(st, classId) {
     bigFakeRate: clampInt_((ctx.cls.settings || {}).bigFakeRate, 0, 100, 10),
     desks: cfg.desks.map(d => key_(d.r, d.c)),
     active: ctx.seats.map(s => key_(s.r, s.c)),
-    students: ctx.students.map(s => ({ id: s.id, no: s.no, name: s.name })),
+    students: ctx.students.map(s => ({ id: s.id, no: s.no, name: s.name, role: s.role || '' })),
     prefs: toArr_(pub),
   });
 }
@@ -1078,6 +1081,7 @@ function context_(st, classId) {
     name: s.name,
     kana: s.kana || '',
     roma: s.roma || '',
+    role: s.role || '',
     sex: s.sex || '',
     front: s.front > 0 ? rowOfRank_(cfg, s.front) : 0, // こっそり前方配慮（前から○行目 → 行番号）
     fixR: s.fixR || 0,
