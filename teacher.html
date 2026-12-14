@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#13c2a3">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.57">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.57">
+<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.58">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.58">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ライブ席替え">
@@ -261,6 +261,10 @@
   .num { display: inline-block; min-width: 2em; text-align: center; font-size: 20px; font-weight: bold; }
   label.chk { display: flex; gap: 8px; align-items: center; font-size: 17px; margin: 10px 0; cursor: pointer; }
   label.chk input { width: 20px; height: 20px; }
+  .hRow { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+  .hRow h2 { margin-right: auto; }
+  label.chk.hChk { font-size: 15px; margin: 8px 0 0; }
+  label.chk.hChk input { width: 18px; height: 18px; }
 
   /* ---------- 印刷用 ---------- */
   #printArea { display: none; }
@@ -293,6 +297,7 @@
   header.hasbg #status:not(:empty) { background: rgba(255,255,255,.9); }
   .bdRow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 0;border-bottom:1px solid #eee}
   .bdRow .bdDel, .bdRow .apDel{margin-left:auto}
+  .secGap{height:44px}
   .adjList{display:flex;flex-direction:column;gap:6px;margin:10px 0 6px}
   .adjList .cap{font-size:13px;font-weight:bold;color:#667}
   .pairCard{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;background:#fff;border:1px solid #dde3ee;border-left:4px solid #7aa7e0;border-radius:10px;padding:7px 10px}
@@ -347,8 +352,8 @@
     </div>
   </div>
 
-<script src="shim.js?v=v1.57"></script>
-<script src="core.js?v=v1.57"></script>
+<script src="shim.js?v=v1.58"></script>
+<script src="core.js?v=v1.58"></script>
 <script>
   /* ============================================================
    * 準備
@@ -1324,7 +1329,8 @@
           </tr>`).join('')}
       </table>
 
-      <h2>離すペア<span class="help left" tabindex="0">？<span class="pop">となりや近くの席にしたくない2人を入れます。<br><b>まわり○マス</b>：前後・左右・ななめに○マス以内の席には入れない、という意味です（通路のマスも1マスと数えます）。<br>マスを大きくするほど、条件を満たす席順が見つかりにくくなります。下の「ためしに席替え」で確かめてください。</span></span></h2>
+      <div class="hRow"><h2>離すペア<span class="help left" tabindex="0">？<span class="pop">となりや近くの席にしたくない2人を入れます。<br><b>まわり○マス</b>：前後・左右・ななめに○マス以内の席には入れない、という意味です（通路のマスも1マスと数えます）。<br>マスを大きくするほど、条件を満たす席順が見つかりにくくなります。下の「ためしに席替え」で確かめてください。</span></span></h2>
+        <label class="chk hChk"><input type="checkbox" id="diag" ${cls.settings.diagonal ? 'checked' : ''}> ななめも「となり」とみなす</label></div>
       <div class="row">
         <select id="apA">${studentOpts}</select> と <select id="apB">${studentOpts}</select> を
         <select id="apLv">${apOpts(1)}</select>
@@ -1335,6 +1341,7 @@
         '<button class="small danger apDel del" data-i="' + i + '">消す</button><span class="brk"></span>' +
         '<span class="lvLbl">離し方</span><select class="apLv" data-i="' + i + '">' + apOpts(p[2] || 1) + '</select></div>').join('') + '</div>'
         : '<p class="hint">まだありません。</p>'}
+      <div class="secGap"></div>
       <h2>ペアワークの相手<span class="help left" tabindex="0">？<span class="pop">机のある列を左から数えて、1番目と2番目、3番目と4番目…の2人がペアになります（通路の列は数えません）。<br>相手を2人以上入れると、そのうちのだれかがペアになります。</span></span></h2>
       <div class="row">
         <select id="bdA">${studentOpts}</select> のペアを <select id="bdB">${studentOpts}</select> にする
@@ -1348,8 +1355,8 @@
         '</div>').join('') + '</div>'
         : '<p class="hint">まだありません。</p>'}
 
-      <label class="chk"><input type="checkbox" id="diag" ${cls.settings.diagonal ? 'checked' : ''}> 「となりにしない（まわり1マス）」のときは、ななめも「となり」とみなす</label>
 
+      <div class="secGap"></div>
       <h2>ためしに席替え<span class="help left" tabindex="0">？<span class="pop">ここの設定とみんなの希望で、ちゃんと席が決まるかを確かめます（結果は保存されません）。<br>うまくいかないときは、理由が出ます。</span></span></h2>
       <div class="row"><button class="orange" id="testBtn">ためしに席替えする</button></div>
       <div id="testOut"></div>
@@ -2195,7 +2202,7 @@
     }
   } catch (e) {}
 </script>
-<script src="data.js?v=v1.57"></script>
-<script src="license.js?v=v1.57"></script>
+<script src="data.js?v=v1.58"></script>
+<script src="license.js?v=v1.58"></script>
 </body>
 </html>
