@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#13c2a3">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.54">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.54">
+<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.55">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.55">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ライブ席替え">
@@ -241,6 +241,7 @@
             background: #fff; color: #555; cursor: pointer; white-space: nowrap; line-height: 1.5; }
   .aisleX:hover { background: #ffe3e0; border-color: #e57373; color: #b3261e; }
   .grid.big .cell { width: 96px; height: 56px; font-size: 15px; }
+  #testOut { max-width: 100%; overflow-x: auto; }
 
   /* 小さな窓 */
   #modal { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; z-index: 100; }
@@ -325,8 +326,8 @@
     </div>
   </div>
 
-<script src="shim.js?v=v1.54"></script>
-<script src="core.js?v=v1.54"></script>
+<script src="shim.js?v=v1.55"></script>
+<script src="core.js?v=v1.55"></script>
 <script>
   /* ============================================================
    * 準備
@@ -1365,8 +1366,19 @@
       }
       $('testOut').innerHTML = (res.note ? '<div class="warn">' + esc(res.note) + '</div>' : '<p style="color:#2e7d32;font-weight:bold">✓ 席が決まりました（例）</p>') +
         seatChart(curRoom(), res.cells, false, 'big');
+      fitTestOut();
     };
   }
+
+  // 「ためしに席替え」の結果の図を、左の欄の幅に収まるように縮める（縮めすぎると読めないので、0.55倍まで。それでも入らなければ横にスクロール）
+  function fitTestOut() {
+    const box = $('testOut'); if (!box) return;
+    const w = box.querySelector('.roomwrap'); if (!w) return;
+    w.style.zoom = '';
+    const avail = box.clientWidth, need = w.scrollWidth;
+    if (avail > 0 && need > avail) w.style.zoom = Math.max(0.55, Math.floor(avail / need * 100) / 100);
+  }
+  window.addEventListener('resize', () => fitTestOut());
 
   /* ---------- 座席の図（結果） ---------- */
   /* ---------- 印刷の名前・ふりがな（フルネーム／苗字だけ／名前だけ、ひらがな／カタカナ／ローマ字） ---------- */
@@ -2133,7 +2145,7 @@
     }
   } catch (e) {}
 </script>
-<script src="data.js?v=v1.54"></script>
-<script src="license.js?v=v1.54"></script>
+<script src="data.js?v=v1.55"></script>
+<script src="license.js?v=v1.55"></script>
 </body>
 </html>
