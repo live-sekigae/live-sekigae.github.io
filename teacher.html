@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#13c2a3">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.58">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.58">
+<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.59">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.59">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ライブ席替え">
@@ -352,8 +352,8 @@
     </div>
   </div>
 
-<script src="shim.js?v=v1.58"></script>
-<script src="core.js?v=v1.58"></script>
+<script src="shim.js?v=v1.59"></script>
+<script src="core.js?v=v1.59"></script>
 <script>
   /* ============================================================
    * 準備
@@ -1329,11 +1329,10 @@
           </tr>`).join('')}
       </table>
 
-      <div class="hRow"><h2>離すペア<span class="help left" tabindex="0">？<span class="pop">となりや近くの席にしたくない2人を入れます。<br><b>まわり○マス</b>：前後・左右・ななめに○マス以内の席には入れない、という意味です（通路のマスも1マスと数えます）。<br>マスを大きくするほど、条件を満たす席順が見つかりにくくなります。下の「ためしに席替え」で確かめてください。</span></span></h2>
+      <div class="hRow"><h2>離すペア<span class="help left" tabindex="0">？<span class="pop">となりや近くの席にしたくない2人を入れます。<br>離し方は、追加したあとにカードで選べます（はじめは「となりにしない」）。<br><b>まわり○マス</b>：前後・左右・ななめに○マス以内の席には入れない、という意味です（通路のマスも1マスと数えます）。<br>マスを大きくするほど、条件を満たす席順が見つかりにくくなります。下の「ためしに席替え」で確かめてください。</span></span></h2>
         <label class="chk hChk"><input type="checkbox" id="diag" ${cls.settings.diagonal ? 'checked' : ''}> ななめも「となり」とみなす</label></div>
       <div class="row">
-        <select id="apA">${studentOpts}</select> と <select id="apB">${studentOpts}</select> を
-        <select id="apLv">${apOpts(1)}</select>
+        <select id="apA">${studentOpts}</select> と <select id="apB">${studentOpts}</select>
         <button class="primary" id="apAdd">＋ 追加</button>
       </div>
       ${cls.apart.length ? '<div class="adjList"><div class="cap">登録ずみ（' + cls.apart.length + '組）</div>' + cls.apart.map((p, i) =>
@@ -1344,15 +1343,16 @@
       <div class="secGap"></div>
       <h2>ペアワークの相手<span class="help left" tabindex="0">？<span class="pop">机のある列を左から数えて、1番目と2番目、3番目と4番目…の2人がペアになります（通路の列は数えません）。<br>相手を2人以上入れると、そのうちのだれかがペアになります。</span></span></h2>
       <div class="row">
-        <select id="bdA">${studentOpts}</select> のペアを <select id="bdB">${studentOpts}</select> にする
+        <select id="bdA">${studentOpts}</select> と <select id="bdB">${studentOpts}</select>
         <button class="primary" id="bdAdd">＋ 追加</button>
       </div>
-      ${cls.buddy.length ? '<div class="adjList"><div class="cap">登録ずみ（' + cls.buddy.length + '人）</div>' + cls.buddy.map((b, i) =>
-        '<div class="pairCard bd"><span class="who">' + esc(nameOf(b.id)) + '</span><span class="arw">のペアは</span>' +
-        '<button class="small danger bdDel del" data-i="' + i + '">消す</button><span class="brk"></span>' +
-        b.with.map((w, j) => '<span class="bdChip">' + esc(nameOf(w)) +
-          ' <button class="small bdOff" data-i="' + i + '" data-j="' + j + '" title="はずす">×</button></span>').join('<span class="arw">か</span>') +
-        '</div>').join('') + '</div>'
+      ${cls.buddy.length ? '<div class="adjList"><div class="cap">登録ずみ（' + cls.buddy.length + '組）</div>' + cls.buddy.map((b, i) =>
+        // 1行で「A と B」。相手が2人以上いるときだけ、相手ごとに「×」を付けて「か」でつなぐ
+        '<div class="pairCard bd"><span class="who">' + esc(nameOf(b.id)) + '</span><span class="arw">と</span>' +
+        (b.with.length === 1 ? '<span class="who">' + esc(nameOf(b.with[0])) + '</span>'
+          : b.with.map((w, j) => '<span class="bdChip">' + esc(nameOf(w)) +
+            ' <button class="small bdOff" data-i="' + i + '" data-j="' + j + '" title="はずす">×</button></span>').join('<span class="arw">か</span>')) +
+        '<button class="small danger bdDel del" data-i="' + i + '">消す</button></div>').join('') + '</div>'
         : '<p class="hint">まだありません。</p>'}
 
 
@@ -1373,14 +1373,14 @@
       if (off) off.onclick = () => { s.fixR = 0; s.fixC = 0; saveClass(); redrawKeep(); };
     });
     $('apAdd').onclick = () => {
-      const a = $('apA').value, b = $('apB').value, lv = Number($('apLv').value);
+      const a = $('apA').value, b = $('apB').value, lv = 1;   // 離し方は、追加したあとにカードで選ぶ（はじめは「となりにしない」）
       if (!a || !b || a === b) { ask('ちがう2人を選んでください。'); return; }
       if ((cls.buddy || []).some(x => (x.id === a && x.with.indexOf(b) >= 0) || (x.id === b && x.with.indexOf(a) >= 0))) {
         ask('この2人は「ペアワークの相手」に入っています。先にそちらから消してください。'); return;
       }
       const same = cls.apart.find(p => (p[0] === a && p[1] === b) || (p[0] === b && p[1] === a));
-      if (same) same[2] = lv;   // もう入っている組は、離し方だけ変える
-      else cls.apart.push([a, b, lv]);
+      if (same) { ask('この2人は、もう入っています。離し方は、下のカードで変えられます。'); return; }
+      cls.apart.push([a, b, lv]);
       saveClass(); redrawKeep();
     };
     document.querySelectorAll('.apLv').forEach(sel => {
@@ -2202,7 +2202,7 @@
     }
   } catch (e) {}
 </script>
-<script src="data.js?v=v1.58"></script>
-<script src="license.js?v=v1.58"></script>
+<script src="data.js?v=v1.59"></script>
+<script src="license.js?v=v1.59"></script>
 </body>
 </html>
