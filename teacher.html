@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#13c2a3">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.55">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.55">
+<link rel="icon" type="image/png" href="icons/favicon.png?v=v1.56">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=v1.56">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ライブ席替え">
@@ -150,9 +150,16 @@
   .ro-list th { position: sticky; top: 0; background: #eef3fb; z-index: 1; }
   .ro-grid textarea { height: 130px; }
   .ro-grid .sample-note { margin: 0; font-size: 14px; line-height: 1.7; }
-  .rm-grid { grid-template-columns: minmax(380px, 0.85fr) minmax(0, 1.15fr); }
+  .rm-grid { grid-template-columns: minmax(340px, var(--rmL, 50%)) 18px minmax(280px, 1fr); gap: 0; }
+  /* 左右の境目：ドラッグして広さを変えられる */
+  .rm-split { align-self: stretch; cursor: col-resize; position: relative; touch-action: none; min-height: 200px; }
+  .rm-split::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; background: #dde3ee; }
+  .rm-split::after { content: '⋮'; position: absolute; top: 120px; left: 50%; transform: translateX(-50%); width: 14px; height: 44px; line-height: 44px;
+                     text-align: center; font-size: 16px; color: #6b7a99; background: #fff; border: 1px solid #c9d2e3; border-radius: 7px; }
+  .rm-split:hover::before, .rm-split.drag::before { background: #4a8fe7; width: 4px; margin-left: -2px; }
+  .rm-split:hover::after, .rm-split.drag::after { border-color: #4a8fe7; color: #2a6fd6; }
   .rm-right { position: sticky; top: calc(var(--topH, 0px) + 8px); overflow-x: auto; }
-  @media (max-width: 1150px) { .st-grid, .ro-grid, .rm-grid { grid-template-columns: 1fr; } .rm-right { position: static; } }
+  @media (max-width: 1150px) { .st-grid, .ro-grid, .rm-grid { grid-template-columns: 1fr; } .rm-right { position: static; } .rm-split { display: none; } .rm-grid { gap: 18px; } }
   .fx { border: 3px solid #ff6b3d; border-radius: 14px; background: #fff; overflow: hidden; }
   .fx-head { padding: 12px 18px; background: #fff1ea; }
   .fx-title { font-size: 19px; font-weight: bold; color: #b8410f; }
@@ -285,7 +292,8 @@
   header.hasbg h1 { background: rgba(255,255,255,.88); padding: 4px 14px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
   header.hasbg #status:not(:empty) { background: rgba(255,255,255,.9); }
   .bdRow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 0;border-bottom:1px solid #eee}
-  .bdRow .bdDel{margin-left:auto}
+  .bdRow .bdDel, .bdRow .apDel{margin-left:auto}
+  .apRow .bdChip{padding:1px 10px}
   .bdChip{display:inline-block;background:#eef5ff;border:1px solid #b9d3f5;border-radius:12px;padding:1px 4px 1px 10px;white-space:nowrap}
   .bdChip .small{padding:0 6px;margin-left:2px}
 </style>
@@ -326,8 +334,8 @@
     </div>
   </div>
 
-<script src="shim.js?v=v1.55"></script>
-<script src="core.js?v=v1.55"></script>
+<script src="shim.js?v=v1.56"></script>
+<script src="core.js?v=v1.56"></script>
 <script>
   /* ============================================================
    * 準備
@@ -963,6 +971,9 @@
   let aisleMode = null;
   let roomFitW = 0, roomFitTry = 0;
   let roomZoom = false;   // 「🔍 大きく表示」中か       // 右の欄（机の図）の幅。図をこれに収まる大きさにする   // 通路を入れる途中：'pick'＝縦か横かを選ぶ、'r'＝横の通路、'c'＝縦の通路
+  // 教室の設定の、左の欄の広さ（％）。機械の中に覚えておく
+  function rmSplitGet() { try { const v = Number(localStorage.getItem('livesekigae:rmSplit')); return v >= 30 && v <= 70 ? v : 50; } catch (e) { return 50; } }
+  function rmSplitSet(v) { try { localStorage.setItem('livesekigae:rmSplit', String(v)); } catch (e) {} }
   function drawRoom() {
     roomId = cls.roomId;   // 教室は「1クラスに1つ」。上で選んだクラスの教室を、そのまま出す
     if (!rooms[roomId]) roomId = Object.keys(rooms)[0];
@@ -1036,7 +1047,7 @@
     }
     $('main').innerHTML = `
      <style>#roomGrid .cell { width: ${cw}px; height: ${ch}px; font-size: ${cw > 80 ? 14 : cw > 56 ? 12 : cw > 40 ? 10 : 8}px; line-height: 1.15; overflow: hidden; }</style>
-     <div class="st-grid rm-grid">
+     <div class="st-grid rm-grid" style="--rmL:${rmSplitGet()}%">
       <div class="st-col">
       <div class="st-card">
       <h2>「${esc(cls.name)}」の教室</h2>
@@ -1075,6 +1086,7 @@
       <div class="st-card" id="secArea"></div>
       </div>
 
+      <div class="rm-split" id="rmSplit" title="ドラッグして、左右の広さを変えられます"></div>
       <div class="rm-right">
       ${canZoom || bigView ? `<div class="zoom-row">
         ${picking ? '<span class="zoom-note">🔍 席を選ぶ間は、大きく表示しています</span>'
@@ -1176,6 +1188,23 @@
     };
     if ($('cancelPick2')) $('cancelPick2').onclick = () => { picking = null; drawRoom(); };
     if ($('zoomBtn')) $('zoomBtn').onclick = () => { roomZoom = !roomZoom; drawRoom(); };
+    // 左右の境目をドラッグして、広さを変える（はなしたら、右の図をその幅に合わせて描きなおす）
+    const sp = $('rmSplit');
+    if (sp) sp.onpointerdown = e => {
+      e.preventDefault();
+      const g = sp.parentElement, gr = g.getBoundingClientRect();
+      sp.classList.add('drag'); sp.setPointerCapture(e.pointerId);
+      let pct = rmSplitGet();
+      sp.onpointermove = ev => {
+        pct = Math.round(Math.min(70, Math.max(30, (ev.clientX - gr.left) / gr.width * 100)));
+        g.style.setProperty('--rmL', pct + '%');
+      };
+      sp.onpointerup = sp.onpointercancel = () => {
+        sp.onpointermove = sp.onpointerup = sp.onpointercancel = null;
+        sp.classList.remove('drag');
+        rmSplitSet(pct); roomFitW = 0; roomFitTry = 0; drawRoom();
+      };
+    };
     // 右の欄の幅を測って、前と変わっていたら、その幅に合わせて描きなおす
     const rr = document.querySelector('.rm-right');
     // （画面の右のスクロールの線が出たり消えたりして、幅が行ったり来たりするときは、2回までで止める）
@@ -1220,6 +1249,13 @@
   // 「席の調整」は「教室の設定」タブの下の欄（#secArea）にかく
   const secBox = () => $('secArea') || $('main');
   const redrawAdj = () => (tab === 'room' ? drawRoom() : drawSecret());
+  // 追加・消すのあとで描きなおしても、画面の位置（スクロール）が上にもどらないようにする
+  const redrawKeep = () => {
+    const y = window.scrollY;
+    redrawAdj();
+    const back = () => window.scrollTo(0, y);
+    back(); requestAnimationFrame(back); setTimeout(back, 120);
+  };
   function drawSecret() {
     // ふだんは中身を隠しておく（電子黒板などに映っていても見えないように）
     if (!adjustOpen) {
@@ -1281,10 +1317,10 @@
         <select id="apLv">${apOpts(1)}</select>
         <button class="primary" id="apAdd">＋ 追加</button>
       </div>
-      ${cls.apart.length ? '<table>' + cls.apart.map((p, i) =>
-        '<tr><td>' + esc(nameOf(p[0])) + '</td><td>↔</td><td>' + esc(nameOf(p[1])) + '</td>' +
-        '<td><select class="apLv" data-i="' + i + '">' + apOpts(p[2] || 1) + '</select></td>' +
-        '<td><button class="small danger apDel" data-i="' + i + '">消す</button></td></tr>').join('') + '</table>'
+      ${cls.apart.length ? cls.apart.map((p, i) =>
+        '<div class="bdRow apRow"><span class="bdChip">' + esc(nameOf(p[0])) + '</span><span>↔</span><span class="bdChip">' + esc(nameOf(p[1])) + '</span>' +
+        '<select class="apLv" data-i="' + i + '">' + apOpts(p[2] || 1) + '</select>' +
+        '<button class="small danger apDel" data-i="' + i + '">消す</button></div>').join('')
         : '<p class="hint">まだありません。</p>'}
       <h2>ペアワークの相手<span class="help left" tabindex="0">？<span class="pop">机のある列を左から数えて、1番目と2番目、3番目と4番目…の2人がペアになります（通路の列は数えません）。<br>相手を2人以上入れると、そのうちのだれかがペアになります。</span></span></h2>
       <div class="row">
@@ -1313,7 +1349,7 @@
       const on = tr.querySelector('.fixOn');
       const off = tr.querySelector('.fixOff');
       if (on) on.onclick = () => { picking = s.id; redrawAdj(); $('roomGrid').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
-      if (off) off.onclick = () => { s.fixR = 0; s.fixC = 0; saveClass(); redrawAdj(); };
+      if (off) off.onclick = () => { s.fixR = 0; s.fixC = 0; saveClass(); redrawKeep(); };
     });
     $('apAdd').onclick = () => {
       const a = $('apA').value, b = $('apB').value, lv = Number($('apLv').value);
@@ -1324,13 +1360,13 @@
       const same = cls.apart.find(p => (p[0] === a && p[1] === b) || (p[0] === b && p[1] === a));
       if (same) same[2] = lv;   // もう入っている組は、離し方だけ変える
       else cls.apart.push([a, b, lv]);
-      saveClass(); redrawAdj();
+      saveClass(); redrawKeep();
     };
     document.querySelectorAll('.apLv').forEach(sel => {
       sel.onchange = () => { cls.apart[Number(sel.dataset.i)][2] = Number(sel.value); saveClass(); };
     });
     document.querySelectorAll('.apDel').forEach(b => {
-      b.onclick = () => { cls.apart.splice(Number(b.dataset.i), 1); saveClass(); redrawAdj(); };
+      b.onclick = () => { cls.apart.splice(Number(b.dataset.i), 1); saveClass(); redrawKeep(); };
     });
     $('bdAdd').onclick = () => {
       const a = $('bdA').value, b = $('bdB').value;
@@ -1341,18 +1377,18 @@
       const row = cls.buddy.find(x => x.id === a);
       if (row) { if (row.with.indexOf(b) < 0) row.with.push(b); }   // 同じ人の行に「か」で足す
       else cls.buddy.push({ id: a, with: [b] });
-      saveClass(); redrawAdj();
+      saveClass(); redrawKeep();
     };
     document.querySelectorAll('.bdOff').forEach(btn => {
       btn.onclick = () => {
         const row = cls.buddy[Number(btn.dataset.i)];
         row.with.splice(Number(btn.dataset.j), 1);
         if (!row.with.length) cls.buddy.splice(Number(btn.dataset.i), 1);
-        saveClass(); redrawAdj();
+        saveClass(); redrawKeep();
       };
     });
     document.querySelectorAll('.bdDel').forEach(btn => {
-      btn.onclick = () => { cls.buddy.splice(Number(btn.dataset.i), 1); saveClass(); redrawAdj(); };
+      btn.onclick = () => { cls.buddy.splice(Number(btn.dataset.i), 1); saveClass(); redrawKeep(); };
     });
     $('diag').onchange = e => { cls.settings.diagonal = e.target.checked; saveClass(); };
     $('testBtn').onclick = async () => {
@@ -2145,7 +2181,7 @@
     }
   } catch (e) {}
 </script>
-<script src="data.js?v=v1.55"></script>
-<script src="license.js?v=v1.55"></script>
+<script src="data.js?v=v1.56"></script>
+<script src="license.js?v=v1.56"></script>
 </body>
 </html>
